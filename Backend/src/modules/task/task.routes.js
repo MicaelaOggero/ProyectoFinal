@@ -14,6 +14,8 @@ import {
 import { authAdmin, auth } from "../../middlewares/auth.js";
 import { authorizeCurrentProject, authorizeCurrentTask, authorizeCompanyRecords } from '../companies/tenant.auth.js';
 import { addTask } from "./task.service.js";
+import Task from './task.model.js';
+import Project from '../projects/project.model.js';
 import {
   listarTareasPendientesDeCalificar,
   calificarTareaParaPreferencias
@@ -23,7 +25,15 @@ const router = express.Router();
 
 // Preferencias de habilidades del desarrollador
 router.get("/mis-tareas/pendientes-calificacion", auth, listarTareasPendientesDeCalificar);
-router.post("/:taskId/calificar-preferencia", auth, authorizeCurrentTask(), calificarTareaParaPreferencias);
+router.post("/:taskId/calificar-preferencia", auth, async (req, res, next) => {
+  try {
+    if (req.user.rol !== 'user' || !mongoose.isValidObjectId(req.params.taskId)) return res.status(404).json({ error: 'Tarea no encontrada' });
+    const task = await Task.findById(req.params.taskId).select('proyecto').lean();
+    const project = task && await Project.exists({ _id: task.proyecto, empresa: req.user.empresa ?? null });
+    if (!project) return res.status(404).json({ error: 'Tarea no encontrada' });
+    return next();
+  } catch (error) { return next(error); }
+}, calificarTareaParaPreferencias);
 
 // Crear
 router.post("/:projectId", authAdmin, authorizeCurrentProject('projectId', { adminOnly: true }), crearTask);
@@ -71,7 +81,7 @@ router.post("/bulk/:projectId", authAdmin, authorizeCurrentProject('projectId', 
 
   for (const tareaData of tareas) {
     try {
-      const task = await addTask({ ...tareaData, proyecto: projectId });
+      const task = await addTask({ ...tareaData, proyecto: projectId }, req.user._id);
       resumen.push({
         descripcion: tareaData.descripcion,
         estado: "ok",

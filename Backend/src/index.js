@@ -20,6 +20,10 @@ import feedbackRouter from '../src/modules/performanceFeedback/performanceFeedba
 import reportRouter from '../src/modules/reports/report.routes.js'
 import importRouter from '../src/modules/imports/import.routes.js'
 import companyRouter from '../src/modules/companies/company.routes.js'
+import { iniciarRecordatoriosDeTareas } from './modules/notifications/deadlineReminders.js'
+import auditRouter from './modules/audit/audit.routes.js'
+import { auditarCambios } from './modules/audit/audit.middleware.js'
+import exportRouter from './modules/exports/export.routes.js'
 
 dotenv.config()
 const app=express()
@@ -70,6 +74,7 @@ app.use(session({
 
 app.use(passport.initialize());
 app.use(passport.session());
+app.use(auditarCambios)
 
 
 app.use('/api/session', sessionRouter)
@@ -84,8 +89,11 @@ app.use('/api/notification', notificationRouter)
 app.use('/api/report', reportRouter)
 app.use('/api/import', importRouter)
 app.use('/api/company', companyRouter)
+app.use('/api/audit', auditRouter)
+app.use('/api/export', exportRouter)
 
 // Conectar a la base de datos
 conectarDB()
+iniciarRecordatoriosDeTareas()
 
 app.listen(process.env.PORT, () => console.log("servidor escuchando en el puerto " + process.env.PORT))

@@ -12,6 +12,8 @@ const notificationSchema = new mongoose.Schema({
       "CALIFICAR_PREFERENCIAS_TAREAS",
       "CALIFICACION_RECIBIDA",
       "RETRASO_TAREA",
+      "RECORDATORIO_TAREA",
+      "ASIGNACION_RETIRADA",
       "TAREA_ASIGNADA"
     ],
     required: true
@@ -58,6 +60,7 @@ const notificationSchema = new mongoose.Schema({
   creadaEn: { type: Date, default: Date.now },
   leidaEn: { type: Date, default: null },
   resueltaEn: { type: Date, default: null },
+  claveUnica: { type: String, unique: true, sparse: true },
 });
 
 export default mongoose.model("Notification", notificationSchema);

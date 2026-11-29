@@ -1,5 +1,16 @@
 import * as projectService from "./project.service.js";
-import { previewTasksWithAIService, confirmTasksWithAIService } from "./projectTaskGeneration.service.js";
+import Project from './project.model.js';
+import { auditChanges } from '../audit/audit.changes.js';
+import { previewTasksWithAIService, confirmTasksWithAIService, improveTaskDescriptionService } from "./projectTaskGeneration.service.js";
+
+export async function improveTaskDescription(req, res) {
+  try { return res.json(await improveTaskDescriptionService(req.body?.descripcion)); }
+  catch (error) {
+    if (error.status === 429) return res.status(429).json({ error: 'Revisá los créditos o límites de la API e intentá nuevamente.' });
+    if (error.status) return res.status(502).json({ error: 'No se pudo contactar al servicio de IA. Intentá nuevamente.' });
+    return res.status(400).json({ error: error.message });
+  }
+}
 
 export const previewTasksWithAI = async (req, res) => {
   try {
@@ -70,12 +81,14 @@ export const createProject = async (req, res) => {
 export const updateProject = async (req, res) => {
   try {
     const { id } = req.params;
+    const anterior = await Project.findById(id).lean();
     const updatedProject = await projectService.updateProject(id, req.body);
 
     if (!updatedProject) {
       return res.status(404).json({ error: "Proyecto no encontrado" });
     }
 
+    req.auditCambios = auditChanges(anterior, updatedProject, req.body);
     res.json({ message: "Proyecto actualizado", proyecto: updatedProject });
   } catch (error) {
     console.error("❌ Error en controller.updateProject:", error);

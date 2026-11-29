@@ -6,6 +6,7 @@ import Task from "../task/task.model.js";
 import SimulacionAsignacion from "../simulationAssignment/simulationAssignment.model.js";
 import User from "../users/user.model.js";
 import { obtenerDisponibilidadEnRango } from "../../utils/asignacionBasica/diasDisponible.js";
+import Notification from "../notifications/notification.model.js";
 
 export async function recalcularDatosGlobales(simulacionActualizada) {
   if (!simulacionActualizada) throw new Error("Simulación inválida");
@@ -286,6 +287,22 @@ export const editarAsignacionService = async (asignacionId, nuevoDevId, userId) 
 
   // Guardar cambios en la asignación completa
   await simulacionActualizada.save();
+  try {
+    await Notification.insertMany([
+    {
+      receptor: devOriginal._id, emisor: userId, tipo: 'ASIGNACION_RETIRADA',
+      proyecto: proyecto._id, tarea: tarea._id,
+      titulo: 'Cambio de asignación', mensaje: `La tarea "${tarea.descripcion}" fue asignada a otra persona.`
+    },
+    {
+      receptor: devNuevo._id, emisor: userId, tipo: 'TAREA_ASIGNADA',
+      proyecto: proyecto._id, tarea: tarea._id,
+      titulo: 'Nueva tarea asignada', mensaje: `Se te asignó la tarea "${tarea.descripcion}".`
+    }
+    ]);
+  } catch (error) {
+    console.error('No se pudieron crear las notificaciones de reasignación:', error.message);
+  }
   // ---------------------------------------------------------
 
   return asignacion;

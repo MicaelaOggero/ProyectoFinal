@@ -8,6 +8,8 @@ import { previewObtenerAsignacionesPorTiempoIA } from "../criteria/tiempo.js";
 import { confirmarAsignacionPorTiempo } from "../criteria/tiempo.js";
 import { previewObtenerAsignacionesPorCalidadIA } from "../criteria/calidad.js";
 import { confirmarAsignacionPorCalidad } from "../criteria/calidad.js";
+import Assignment from './assignment.model.js';
+import { auditChanges } from '../audit/audit.changes.js';
 
 export const editarAsignacion = async (req, res) => {
   try {
@@ -15,7 +17,9 @@ export const editarAsignacion = async (req, res) => {
     const { nuevoDevId } = req.body;
     const userId = req.user._id;
 
+    const anterior = await Assignment.findById(asignacionId).lean();
     const asignacion = await editarAsignacionService(asignacionId, nuevoDevId, userId);
+    req.auditCambios = auditChanges(anterior, asignacion, { desarrollador: nuevoDevId });
     res.json({ message: "Asignación editada correctamente", asignacion });
   } catch (error) {
     res.status(400).json({ error: error.message });

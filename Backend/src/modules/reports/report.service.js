@@ -163,11 +163,9 @@ export async function getWeeklyDeveloperMetrics({ projectId, weekStart, weekEnd 
     ensureDev(devId);
 
     if (task.estado === "en curso") {
-      if (taskIdsWithSessions.has(String(task._id))) {
-        const set = tasksEnProgresoByDev.get(devId) || new Set();
-        set.add(String(task._id));
-        tasksEnProgresoByDev.set(devId, set);
-      }
+      const set = tasksEnProgresoByDev.get(devId) || new Set();
+      set.add(String(task._id));
+      tasksEnProgresoByDev.set(devId, set);
     }
 
     if (task.estado === "retrasada") {
@@ -190,7 +188,7 @@ export async function getWeeklyDeveloperMetrics({ projectId, weekStart, weekEnd 
     const user = userMap.get(devId);
     const costoHora = safeNumber(user?.costoPorHora);
     metric.costoTotal = Number((metric.horasTrabajadas * costoHora).toFixed(2));
-    metric.horasTrabajadas = Number(metric.horasTrabajadas.toFixed(2));
+    metric.horasTrabajadas = Number(metric.horasTrabajadas.toFixed(6));
 
     const enProgresoSet = tasksEnProgresoByDev.get(devId) || new Set();
     metric.tareasEnProgreso = enProgresoSet.size;
@@ -272,7 +270,7 @@ export async function getWeeklyProjectMetrics({ projectId, weekStart, weekEnd } 
   for (const task of tasks) {
     const taskId = String(task._id);
 
-    if (task.estado === "en curso" && taskIdsWithSessions.has(taskId)) {
+    if (task.estado === "en curso") {
       tareasEnProgreso.add(taskId);
     }
 
@@ -321,12 +319,16 @@ export async function getWeeklyProjectMetrics({ projectId, weekStart, weekEnd } 
     projectId,
     weekStart: start,
     weekEnd: end,
-    horasTrabajadas: Number(horasTrabajadas.toFixed(2)),
+    horasTrabajadas: Number(horasTrabajadas.toFixed(6)),
     costoTotal: Number(costoTotal.toFixed(2)),
     tareasCompletadas,
     tareasEnProgreso: tareasEnProgreso.size,
     tareasPendientes: tareasPendientes.size,
     tareasRetrasadas: tareasRetrasadas.size,
+    sesionesCerradas: sessions.length,
+    registrosCompletados: taskLogs.length,
+    registrosCalificados: countCalidad,
+    registrosConRendimiento: countRend,
     promedioCalidad: avg(sumCalidad, countCalidad),
     promedioRendimiento: avg(sumRend, countRend),
   };
@@ -380,7 +382,6 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
   const inProgressTaskIds = new Set(
     tasks
       .filter((t) => t.estado === "en curso")
-      .filter((t) => (sessionsByTask[String(t._id)] || []).length > 0)
       .map((t) => String(t._id))
   );
 
@@ -403,10 +404,6 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
       const devName = user
         ? `${user.nombre || ""} ${user.apellido || ""}`.trim()
         : "";
-      const calidadTareaReal = safeNumber(
-        user?.puntuacionPromedioCalidad?.puntuacionPromedio
-      );
-
       return {
         tareaId: task._id,
         descripcion: task.descripcion || "",
@@ -415,7 +412,7 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
         prioridad: task.prioridad || "",
         desarrolladorAsignadoNombre: devName,
         expected: {
-          horasTotales: safeNumber(expected?.horasTotales),
+          horasTotales: safeNumber(expected?.horasTotales ?? task.tiempoEstimadoHoras),
           horasEstimadasReales: safeNumber(expected?.horasEstimadasReales),
           costoTotal: safeNumber(expected?.costoTotal),
           puntuacionCalidad: safeNumber(expected?.puntuacionCalidad),
@@ -424,7 +421,7 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
           tiempoInvertido: toBestTimeUnit(horasReales),
           costoTotalReal: Number(costoActual.toFixed(2)),
           estado: task.estado || "",
-          calidadTareaReal: Number(calidadTareaReal.toFixed(2)),
+          calidadTareaReal: log?.puntuacionCalidad != null ? safeNumber(log.puntuacionCalidad) : null,
         },
       };
     });
@@ -455,7 +452,8 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
         nivelDificultad: safeNumber(task.nivelDificultad),
         prioridad: task.prioridad || "",
         desarrolladorAsignadoNombre: devName,
-        horasEsperadas: safeNumber(expected?.horasTotales),
+        horasEsperadas: safeNumber(expected?.horasTotales ?? task.tiempoEstimadoHoras),
+        horasInvertidas: Number(horasReales.toFixed(6)),
         horasEstimadasReales: safeNumber(expected?.horasEstimadasReales),
         porcentajeTiempoInvertido: safeNumber(task.porcentajeTiempoInvertido),
         costoEsperado: safeNumber(expected?.costoTotal),
@@ -1070,17 +1068,15 @@ function buildFinalReportPdf(report) {
           columnWidths: [18, 8, 8, 8, 8, 7, 7, 8, 8, 8, 8, 7],
           rows: devs.map((dev) => [
             `${dev.nombre || ""} ${dev.apellido || ""}`.trim() || "Sin nombre",
-            dev.expectedHours
-              ? `${dev.expectedHours.valor} ${dev.expectedHours.unidad}`
-              : "-",
-            dev.realHours
-              ? `${dev.realHours.valor} ${dev.realHours.unidad}`
-              : "-",
+            typeof dev.expectedHours === 'number' ? `${dev.expectedHours} horas`
+              : dev.expectedHours ? `${dev.expectedHours.valor} ${dev.expectedHours.unidad}` : "-",
+            typeof dev.realHours === 'number' ? `${dev.realHours} horas`
+              : dev.realHours ? `${dev.realHours.valor} ${dev.realHours.unidad}` : "-",
             formatNumber(dev.expectedCost),
             formatNumber(dev.realCost),
             formatInteger(dev.tareasCompletadas),
             formatInteger(dev.tareasRetrasadas),
-            formatNumber(dev.calidadTareas),
+            formatNumber(dev.calidadTareas ?? dev.promedioCalidad),
             formatNumber(dev.calidadProyecto),
             formatNumber(dev.calidadTareasEsperada),
             formatNumber(dev.calidadProyectoEsperada),

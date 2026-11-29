@@ -25,6 +25,24 @@
           </div>
           <!-- Vista para desarrolladores -->
           <div v-if="!isAdmin">
+            <section v-if="pendingPreferences.length" class="card mb-3">
+              <div class="card-body">
+                <h6>Calificá las tareas en las que participaste</h6>
+                <p class="small text-muted">Tu puntuación ayuda a registrar tus preferencias por habilidad.</p>
+                <div v-for="task in pendingPreferences" :key="task._id" class="border-top py-3">
+                  <strong>{{ task.descripcion }}</strong>
+                  <div class="small text-muted">{{ task.proyecto?.nombre }}</div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    <select v-model.number="preferenceScores[task._id]" class="form-select form-select-sm" style="width: auto" aria-label="Puntuación de la tarea">
+                      <option :value="undefined">Elegí una puntuación</option>
+                      <option v-for="score in 5" :key="score" :value="score">{{ score }} de 5</option>
+                    </select>
+                    <button type="button" class="btn btn-primary btn-sm" :disabled="!preferenceScores[task._id] || savingPreference" @click="savePreference(task)">Guardar</button>
+                  </div>
+                </div>
+                <div v-if="preferenceError" class="alert alert-danger mt-2" role="alert">{{ preferenceError }}</div>
+              </div>
+            </section>
             <div v-if="loadingDeveloperNotifications" class="text-center py-4">
               <div class="spinner-border text-primary" role="status"></div>
               <p class="mt-2">Cargando notificaciones...</p>
@@ -48,6 +66,7 @@
                       <small v-if="notif.creadaEn" class="text-muted">
                         <i class="bi bi-clock me-1"></i>{{ formatDate(notif.creadaEn) }}
                       </small>
+                      <div v-if="!notif.leida" class="mt-2"><button type="button" class="btn btn-outline-secondary btn-sm" @click="markRead(notif)">Marcar como leída</button></div>
                     </div>
                   </div>
                 </div>
@@ -73,6 +92,7 @@
               <!-- Notificación: tarea completada (una sola calificación) -->
               <div v-for="notif in filteredAdminRatingNotifications" :key="notif._id" class="task-notif-card card mb-3" v-show="notif.tipo === 'CALIFICAR_TAREA'">
                 <div class="card-body">
+                  <button v-if="!notif.leida" type="button" class="btn btn-outline-secondary btn-sm float-end" @click="markRead(notif)">Marcar como leída</button>
                   <div class="d-flex justify-content-between align-items-start">
                     <div>
                       <h6 class="card-title mb-1">{{ notif.titulo }}</h6>
@@ -117,6 +137,7 @@
               <!-- Notificación: proyecto finalizado (calificar a cada desarrollador) -->
               <div v-for="notif in filteredAdminRatingNotifications" :key="'proj-' + notif._id" class="task-notif-card card mb-3" v-show="notif.tipo === 'CALIFICAR_PROYECTO_LOTE'">
                 <div class="card-body">
+                  <button v-if="!notif.leida" type="button" class="btn btn-outline-secondary btn-sm float-end" @click="markRead(notif)">Marcar como leída</button>
                   <div class="d-flex justify-content-between align-items-start">
                     <div>
                       <h6 class="card-title mb-1">{{ notif.titulo }}</h6>
@@ -185,6 +206,7 @@
               <!-- Notificación: alerta de retraso -->
               <div v-for="notif in filteredAdminDelayNotifications" :key="'delay-' + notif._id" class="task-notif-card card mb-3">
                 <div class="card-body">
+                  <button v-if="!notif.leida" type="button" class="btn btn-outline-secondary btn-sm float-end" @click="markRead(notif)">Marcar como leída</button>
                   <div class="d-flex align-items-start">
                     <i class="bi bi-exclamation-triangle-fill text-warning me-3 mt-1" style="font-size: 1.4rem;"></i>
                     <div>
@@ -226,6 +248,10 @@ export default {
       taskNotifications: [],
       loadingTaskNotifications: false,
       developerNotifications: [],
+      pendingPreferences: [],
+      preferenceScores: {},
+      preferenceError: '',
+      savingPreference: false,
       loadingDeveloperNotifications: false,
       activeTab: 'todas',
       calificandoId: null,
@@ -285,11 +311,11 @@ export default {
       }
 
       if (this.activeTab === 'retrasos') {
-        return this.developerNotifications.filter(n => n.tipo === 'RETRASO_TAREA');
+        return this.developerNotifications.filter(n => n.tipo === 'RETRASO_TAREA' || n.tipo === 'RECORDATORIO_TAREA');
       }
 
       if (this.activeTab === 'asignaciones') {
-        return this.developerNotifications.filter(n => n.tipo === 'TAREA_ASIGNADA');
+        return this.developerNotifications.filter(n => n.tipo === 'TAREA_ASIGNADA' || n.tipo === 'ASIGNACION_RETIRADA');
       }
 
       return this.developerNotifications;
@@ -299,6 +325,26 @@ export default {
     this.modalInstance = new Modal(document.getElementById('adminNotificationsModal'));
   },
   methods: {
+    async markRead(notif) {
+      try {
+        await NotificationService.marcarLeida(notif._id);
+        notif.leida = true;
+        this.$emit('read');
+      } catch { alert('No se pudo marcar la notificación como leída.'); }
+    },
+    async loadPendingPreferences() {
+      try { this.pendingPreferences = await NotificationService.tareasPendientesPreferencias(); }
+      catch (error) { this.preferenceError = error.response?.data?.error || 'No se pudieron cargar las tareas para calificar.'; }
+    },
+    async savePreference(task) {
+      this.preferenceError = '';
+      this.savingPreference = true;
+      try {
+        await NotificationService.calificarPreferencia(task._id, this.preferenceScores[task._id]);
+        this.pendingPreferences = this.pendingPreferences.filter(item => item._id !== task._id);
+      } catch (error) { this.preferenceError = error.response?.data?.error || 'No se pudo guardar la calificación.'; }
+      finally { this.savingPreference = false; }
+    },
     async show() {
       this.currentUser = await AuthService.checkSession();
       this.activeTab = 'todas';
@@ -308,6 +354,7 @@ export default {
         await this.loadTaskNotifications();
       } else {
         await this.loadDeveloperNotifications();
+        await this.loadPendingPreferences();
       }
     },
     closeModal() {
@@ -336,7 +383,9 @@ export default {
             n.tipo === 'TAREA_CALIFICADA' ||
             n.tipo === 'PROYECTO_CALIFICADO' ||
             n.tipo === 'RETRASO_TAREA' ||
-            n.tipo === 'TAREA_ASIGNADA'
+            n.tipo === 'RECORDATORIO_TAREA' ||
+            n.tipo === 'TAREA_ASIGNADA' ||
+            n.tipo === 'ASIGNACION_RETIRADA'
         );
       } catch (error) {
         console.error('Error cargando notificaciones del desarrollador:', error);
@@ -443,7 +492,9 @@ export default {
       const map = {
         CALIFICACION_RECIBIDA: 'Calificación recibida',
         TAREA_ASIGNADA: 'Nueva tarea',
+        ASIGNACION_RETIRADA: 'Cambio de asignación',
         RETRASO_TAREA: 'Tarea retrasada',
+        RECORDATORIO_TAREA: 'Próximo vencimiento',
         TAREA_CALIFICADA: 'Tarea calificada',
         PROYECTO_CALIFICADO: 'Proyecto calificado'
       };
@@ -451,7 +502,9 @@ export default {
     },
     notificationIconClass(notif) {
       if (notif.tipo === 'RETRASO_TAREA') return 'bi bi-exclamation-triangle-fill text-warning';
+      if (notif.tipo === 'RECORDATORIO_TAREA') return 'bi bi-calendar-event text-warning';
       if (notif.tipo === 'TAREA_ASIGNADA') return 'bi bi-list-check text-primary';
+      if (notif.tipo === 'ASIGNACION_RETIRADA') return 'bi bi-arrow-left-right text-primary';
       return 'bi bi-star-fill text-info';
     }
   }

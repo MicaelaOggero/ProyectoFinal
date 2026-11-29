@@ -143,6 +143,11 @@ class ProjectService {
     return tareas;
   }
 
+  async previewTaskDescriptionAI(id, descripcion) {
+    const response = await axios.post(`${API_URL}/project/${id}/task-description-ai/preview`, { descripcion });
+    return response.data.propuesta;
+  }
+
   async confirmTasksAI(id, tareas) {
     return axios.post(`${API_URL}/project/${id}/tasks-ai/confirm`, { tareas });
   }

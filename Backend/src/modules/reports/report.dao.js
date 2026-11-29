@@ -4,7 +4,7 @@ import SimulacionAsignacion from "../simulationAssignment/simulationAssignment.m
 export const createFinalProjectReport = (data) => FinalProjectReport.create(data);
 
 export const findFinalReportByProject = (projectId) =>
-  FinalProjectReport.findOne({ proyecto: projectId }).sort({ creadoEn: -1 });
+  FinalProjectReport.findOne({ proyecto: projectId }).sort({ creadoEn: -1 }).lean();
 
 export const findLatestSimulationByProject = (projectId) =>
   SimulacionAsignacion.findOne({ proyecto: projectId })

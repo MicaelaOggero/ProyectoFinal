@@ -30,6 +30,11 @@ class ReportService {
     const response = await axios.get(`${API_URL}/report/final/${projectId}`);
     return response.data;
   }
+
+  async createFinalProjectReport(projectId) {
+    const response = await axios.post(`${API_URL}/report/final/${projectId}`);
+    return response.data;
+  }
 }
 
 export default new ReportService();

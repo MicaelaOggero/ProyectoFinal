@@ -6,7 +6,6 @@ import { crearNotificacionFeedbackProyecto } from "../notifications/notification
 import User from "../users/user.model.js";
 import Company from '../companies/company.model.js';
 import Notification from "../notifications/notification.model.js";
-import { saveProjectFinalReport } from "../reports/report.service.js";
 import { createFeedback } from "../performanceFeedback/performanceFeedback.dao.js";
 import { crearNotificacionesTareasPendientes } from "../taskPreference/taskPreference.service.js";
 
@@ -225,8 +224,6 @@ export async function finalizarProyectoService(projectId, userId) {
 
   // ✅ Crear notificación para calificar devs
   await crearNotificacionFeedbackProyecto(projectId);
-
-  saveProjectFinalReport(proyecto._id);
 
   return proyecto;
 }

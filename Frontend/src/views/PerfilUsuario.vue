@@ -65,6 +65,16 @@
             </template>
             <p v-else class="profile-empty-copy">Aún no hay preferencias registradas.</p>
           </section>
+          <section class="profile-panel profile-section" aria-labelledby="rated-preferences-title">
+            <div class="profile-section-heading"><span class="section-icon green"><i class="bi bi-star" aria-hidden="true"></i></span><div><h2 id="rated-preferences-title">Preferencias por habilidad</h2><p>Según las tareas calificadas por el desarrollador</p></div></div>
+            <div v-if="user.preferenciasHabilidad?.length" class="profile-history">
+              <div v-for="preference in user.preferenciasHabilidad" :key="preference.habilidad" class="history-item">
+                <div class="skill-heading"><span>{{ preference.habilidad }}</span><strong>{{ Number(preference.puntuacionPromedio || 0).toFixed(1) }}/5</strong></div>
+                <small class="text-muted">{{ preference.vecesCalificado || 0 }} calificaciones</small>
+              </div>
+            </div>
+            <p v-else class="profile-empty-copy">Todavía no hay tareas calificadas para calcular preferencias.</p>
+          </section>
         </div>
         <div class="profile-main">
           <section class="profile-panel profile-section profile-calendar" aria-labelledby="profile-calendar-title">

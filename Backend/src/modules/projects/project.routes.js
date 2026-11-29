@@ -20,6 +20,7 @@ router.put("/:id", authAdmin, authorizeCurrentProject('id', { adminOnly: true })
 
 // GeneraciÃ³n de tareas con IA: preview y confirmaciÃ³n
 router.post("/:projectId/tasks-ai/preview", authAdmin, authorizeCurrentProject('projectId', { adminOnly: true }), projectController.previewTasksWithAI);
+router.post("/:projectId/task-description-ai/preview", authAdmin, authorizeCurrentProject('projectId', { adminOnly: true }), projectController.improveTaskDescription);
 router.post("/:projectId/tasks-ai/confirm", authAdmin, authorizeCurrentProject('projectId', { adminOnly: true }), projectController.confirmTasksWithAI);
 
 // Eliminar un proyecto por ID (solo admins)

@@ -11,6 +11,17 @@ axios.defaults.withCredentials = true;
  * Respuesta 200: { ok: true, message, data: { taskLogId, proyectoId, tareaId, desarrolladorId, puntuacionCalidad, promedioCalidadDesarrollador, notificationId } }
  */
 class NotificationService {
+  async marcarLeida(id) {
+    return axios.patch(`${API_URL}/notification/${id}/leida`);
+  }
+  async tareasPendientesPreferencias() {
+    const response = await axios.get(`${API_URL}/task/mis-tareas/pendientes-calificacion`);
+    return response.data.tareas || [];
+  }
+
+  async calificarPreferencia(taskId, puntuacion) {
+    return axios.post(`${API_URL}/task/${taskId}/calificar-preferencia`, { puntuacion });
+  }
   /**
    * Calificar la calidad de una tarea desde una notificación (solo admin).
    * @param {string} notificationId - ID de la notificación

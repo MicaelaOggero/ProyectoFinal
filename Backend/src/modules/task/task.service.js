@@ -31,7 +31,27 @@ async function verificarDesarrolladorDeProyecto(developerId, project) {
   }
 }
 
-export async function addTask(taskData) {
+async function notificarCambioResponsable(tarea, anterior, nuevo, usuarioId) {
+  if (String(anterior || '') === String(nuevo || '')) return;
+  const avisos = [];
+  if (anterior) avisos.push({
+    receptor: anterior, emisor: usuarioId, tipo: 'ASIGNACION_RETIRADA',
+    proyecto: tarea.proyecto, tarea: tarea._id,
+    titulo: 'Cambio de asignación', mensaje: `Ya no tenés asignada la tarea "${tarea.descripcion}".`
+  });
+  if (nuevo) avisos.push({
+    receptor: nuevo, emisor: usuarioId, tipo: 'TAREA_ASIGNADA',
+    proyecto: tarea.proyecto, tarea: tarea._id,
+    titulo: 'Nueva tarea asignada', mensaje: `Se te asignó la tarea "${tarea.descripcion}".`
+  });
+  try {
+    if (avisos.length) await Notification.insertMany(avisos);
+  } catch (error) {
+    console.error('No se pudieron crear las notificaciones de asignación:', error.message);
+  }
+}
+
+export async function addTask(taskData, usuarioId = null) {
   // 1️⃣ Verificar que el proyecto exista
   const proyectoExistente = await Project.findById(taskData.proyecto);
   if (!proyectoExistente) {
@@ -76,7 +96,9 @@ export async function addTask(taskData) {
   }
 
   // 4️⃣ Crear la tarea
-  return await createTask(taskData);
+  const tarea = await createTask(taskData);
+  await notificarCambioResponsable(tarea, null, tarea.desarrolladorAsignado, usuarioId);
+  return tarea;
 }
 
 
@@ -84,6 +106,7 @@ export async function editTask(taskId, taskData, usuarioId) {
   // 1. Buscar la tarea
   const tarea = await getTaskByIdDAO(taskId);
   if (!tarea) throw new Error("Tarea no encontrada");
+  const responsableAnterior = tarea.desarrolladorAsignado;
 
   // La edición no puede trasladar una tarea a otro proyecto ni modificar sus registros internos.
   const allowed = ['descripcion', 'habilidadesRequeridas', 'categoria', 'nivelDificultad', 'prioridad', 'estado', 'desarrolladorAsignado', 'tiempoEstimadoHoras', 'fechaEstimadaInicio', 'fechaEstimadaFin'];
@@ -117,6 +140,7 @@ export async function editTask(taskId, taskData, usuarioId) {
 
   // 4. Guardar tarea
   await saveTask(tarea);
+  await notificarCambioResponsable(tarea, responsableAnterior, tarea.desarrolladorAsignado, usuarioId);
   return tarea;
 }
 
@@ -399,7 +423,6 @@ async function notificarRetrasoTarea(tarea, desarrollador) {
     tipo: "RETRASO_TAREA",
     proyecto: proyecto._id,
     tarea: tarea._id,
-    taskLog: log._id,
     titulo: "Tu tarea está retrasada",
     mensaje: `La tarea "${tarea.descripcion}" superó el tiempo estimado o su fecha prevista.`
   });

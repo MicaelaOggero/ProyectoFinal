@@ -605,6 +605,19 @@
             <div class="mb-3">
               <label class="form-label">Descripción de la Tarea *</label>
               <textarea class="form-control" v-model="newTask.descripcion" required></textarea>
+              <button v-if="isEditing && isAdmin" type="button" class="btn btn-outline-primary btn-sm mt-2" :disabled="generatingTaskDescription || !newTask.descripcion.trim()" @click="improveTaskDescription">
+                <i class="bi bi-stars me-1"></i>{{ generatingTaskDescription ? 'Generando propuesta...' : 'Mejorar descripción con IA' }}
+              </button>
+              <div v-if="taskDescriptionError" class="alert alert-danger mt-2" role="alert">{{ taskDescriptionError }}</div>
+              <div v-if="taskDescriptionProposal !== null" class="mt-3 p-3 border rounded bg-light">
+                <label for="task-description-proposal" class="form-label">Propuesta de la IA</label>
+                <textarea id="task-description-proposal" v-model="taskDescriptionProposal" class="form-control" rows="4"></textarea>
+                <small class="text-muted">Revisá la propuesta y aceptala para incorporarla al formulario.</small>
+                <div class="d-flex gap-2 mt-2">
+                  <button type="button" class="btn btn-primary btn-sm" :disabled="!taskDescriptionProposal.trim()" @click="acceptTaskDescription">Usar propuesta</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" @click="taskDescriptionProposal = null">Descartar</button>
+                </div>
+              </div>
             </div>
 
             <!-- Habilidades Requeridas -->
@@ -1739,6 +1752,10 @@ export default {
   data() {
     return {
       project: null,
+      taskDescriptionProposal: null,
+      taskDescriptionOriginal: '',
+      taskDescriptionError: '',
+      generatingTaskDescription: false,
       projectTasks: [],
       activeTab: 'descripcion',
       showAddTaskModal: false,
@@ -1949,6 +1966,31 @@ export default {
     this.initializeModals();
   },
   methods: {
+    async improveTaskDescription() {
+      this.taskDescriptionError = '';
+      this.taskDescriptionProposal = null;
+      const original = this.newTask.descripcion;
+      const taskId = this.newTask._id;
+      this.generatingTaskDescription = true;
+      try {
+        const proposal = await ProjectService.previewTaskDescriptionAI(this.$route.params.id, original);
+        if (this.isEditing && this.showAddTaskModal && this.newTask._id === taskId && this.newTask.descripcion === original) {
+          this.taskDescriptionOriginal = original;
+          this.taskDescriptionProposal = proposal;
+        }
+      } catch (error) {
+        this.taskDescriptionError = error.response?.data?.error || 'No se pudo generar la propuesta.';
+      } finally { this.generatingTaskDescription = false; }
+    },
+    acceptTaskDescription() {
+      if (this.newTask.descripcion !== this.taskDescriptionOriginal) {
+        this.taskDescriptionError = 'La descripción cambió. Generá una propuesta nueva.';
+        this.taskDescriptionProposal = null;
+        return;
+      }
+      this.newTask.descripcion = this.taskDescriptionProposal.trim();
+      this.taskDescriptionProposal = null;
+    },
     async loadProject() {
       try {
         const projectId = this.$route.params.id;
@@ -2093,6 +2135,8 @@ export default {
 
     // Resetear formulario de tarea
     resetTaskForm() {
+      this.taskDescriptionProposal = null;
+      this.taskDescriptionError = '';
       this.newTask = {
         descripcion: '',
         prioridad: 'media',
@@ -2184,6 +2228,8 @@ export default {
         proyecto: this.$route.params.id,
         _id: task._id // Guardar el ID para la actualización
       };
+      this.taskDescriptionProposal = null;
+      this.taskDescriptionError = '';
       this.isEditing = true;
       this.showAddTaskModal = true;
     },

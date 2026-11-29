@@ -1,4 +1,6 @@
 import * as userService from "./user.service.js";
+import User from './user.model.js';
+import { auditChanges } from '../audit/audit.changes.js';
 
 // Obtener todos los usuarios con rol 'user'
 export const getUsers = async (req, res) => {
@@ -26,8 +28,10 @@ export const getUserById = async (req, res) => {
 // Actualizar un usuario
 export const updateUser = async (req, res) => {
   try {
+    const anterior = await User.findById(req.params.id).select('nombre apellido habilidades').lean();
     const usuario = await userService.updateUser(req.params.id, req.body);
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
+    req.auditCambios = auditChanges(anterior, usuario, req.body);
     res.json({ message: "Usuario actualizado", usuario });
   } catch (error) {
     console.error("❌ Error en controller.updateUser:", error);

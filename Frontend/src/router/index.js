@@ -14,8 +14,12 @@ import ReportesView from '@/views/Reportes.vue';
 import AuthService from '@/services/auth.service.js';
 import EmpresasView from '@/views/Empresas.vue';
 import AceptarInvitacionView from '@/views/AceptarInvitacion.vue';
+import AuditoriaView from '@/views/Auditoria.vue';
+import IntercambioDatosView from '@/views/IntercambioDatos.vue';
 
 const routes = [
+  { path: '/intercambio', name: 'IntercambioDatos', component: IntercambioDatosView, meta: { requiresAuth: true, requiresAdmin: true } },
+  { path: '/auditoria', name: 'Auditoria', component: AuditoriaView, meta: { requiresAuth: true, requiresAdmin: true } },
   { path: '/aceptar-invitacion', name: 'AceptarInvitacion', component: AceptarInvitacionView },
   { path: '/empresas', name: 'Empresas', component: EmpresasView, meta: { requiresAuth: true, requiresSuperadmin: true } },
   {

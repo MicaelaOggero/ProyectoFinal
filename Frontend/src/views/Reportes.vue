@@ -42,6 +42,7 @@
             </button>
           </div>
         </div>
+        <small class="text-muted">Se incluyen sesiones cerradas y tareas completadas entre las fechas elegidas. Las tareas pendientes y en curso muestran su estado actual.</small>
         <div v-if="weeklyErrorMessage" class="alert alert-danger mb-0">{{ weeklyErrorMessage }}</div>
       </div>
     </div>
@@ -57,6 +58,7 @@
           </div>
         </div>
         <div v-if="finalErrorMessage" class="alert alert-danger mb-0">{{ finalErrorMessage }}</div>
+        <div v-if="finalNotice" class="alert alert-info mb-0">{{ finalNotice }}</div>
       </div>
     </div>
 
@@ -64,6 +66,7 @@
       <div class="card mb-3" v-if="weeklyProject">
         <div class="card-header"><strong>Resumen semanal del proyecto</strong></div>
         <div class="card-body">
+          <div v-if="weeklyProject.sesionesCerradas === 0 && weeklyProject.registrosCompletados === 0" class="alert alert-info">No hay sesiones de trabajo cerradas ni tareas completadas en este período. Las horas y los costos registrados aparecerán al pausar o completar tareas.</div>
           <div class="row g-3">
             <div class="col-md-3" v-for="item in weeklyProjectKpis" :key="item.label">
               <div class="kpi-box">
@@ -94,12 +97,12 @@
             <tbody>
               <tr v-for="dev in weeklyDevelopers" :key="dev.desarrolladorId">
                 <td>{{ fullName(dev) }}</td>
-                <td>{{ toNumber(dev.horasTrabajadas) }}</td>
+                <td>{{ formatDurationHours(dev.horasTrabajadas) }}</td>
                 <td>${{ toNumber(dev.costoTotal) }}</td>
                 <td>{{ dev.tareasCompletadas }}</td>
                 <td>{{ dev.tareasEnProgreso }}</td>
                 <td>{{ dev.tareasRetrasadas }}</td>
-                <td>{{ toNumber(dev.promedioCalidad) }}</td>
+                <td>{{ formatQuality(dev.promedioCalidad) }}</td>
                 <td>
                   <div class="progress" style="height: 10px;">
                     <div class="progress-bar" :style="{ width: barWidth(dev.promedioRendimiento) + '%' }"></div>
@@ -122,7 +125,7 @@
                 <th>Desarrollador</th>
                 <th>Estado</th>
                 <th>Horas estimadas</th>
-                <th>Horas invertidas</th>
+                <th>Tiempo invertido</th>
                 <th>Calidad</th>
               </tr>
             </thead>
@@ -169,11 +172,11 @@
               <tbody>
                 <tr v-for="dev in finalDevelopers" :key="dev.desarrolladorId">
                   <td>{{ fullName(dev) }}</td>
-                  <td>{{ toNumber(dev.expectedHours) }}</td>
-                  <td>{{ toNumber(dev.realHours) }}</td>
+                  <td>{{ formatTime(dev.expectedHours) }}</td>
+                  <td>{{ formatTime(dev.realHours) }}</td>
                   <td>${{ toNumber(dev.expectedCost) }}</td>
                   <td>${{ toNumber(dev.realCost) }}</td>
-                  <td>{{ toNumber(dev.promedioCalidad) }}</td>
+                  <td>{{ formatQuality(dev.calidadTareas ?? dev.promedioCalidad) }}</td>
                   <td>{{ toNumber(dev.promedioRendimiento) }}%</td>
                 </tr>
               </tbody>
@@ -202,6 +205,7 @@ export default {
       loadingFinal: false,
       weeklyErrorMessage: '',
       finalErrorMessage: '',
+      finalNotice: '',
       weeklyProject: null,
       weeklyDevelopers: [],
       weeklyTasks: [],
@@ -221,12 +225,14 @@ export default {
     weeklyProjectKpis() {
       if (!this.weeklyProject) return [];
       return [
-        { label: 'Horas trabajadas', value: this.toNumber(this.weeklyProject.horasTrabajadas) },
+        { label: 'Tiempo trabajado', value: this.formatDurationHours(this.weeklyProject.horasTrabajadas) },
         { label: 'Costo total', value: `$${this.toNumber(this.weeklyProject.costoTotal)}` },
         { label: 'Tareas completadas', value: this.weeklyProject.tareasCompletadas || 0 },
+        { label: 'Pendientes (actual)', value: this.weeklyProject.tareasPendientes || 0 },
+        { label: 'En curso (actual)', value: this.weeklyProject.tareasEnProgreso || 0 },
         { label: 'Tareas retrasadas', value: this.weeklyProject.tareasRetrasadas || 0 },
-        { label: 'Calidad promedio', value: this.toNumber(this.weeklyProject.promedioCalidad) },
-        { label: 'Rendimiento promedio', value: `${this.toNumber(this.weeklyProject.promedioRendimiento)}%` },
+        { label: 'Calidad promedio', value: this.formatQuality(this.weeklyProject.promedioCalidad) },
+        { label: 'Rendimiento promedio', value: this.weeklyProject.registrosConRendimiento ? `${this.toNumber(this.weeklyProject.promedioRendimiento)}%` : 'Sin datos' },
       ];
     },
     finalKpis() {
@@ -237,12 +243,20 @@ export default {
         { label: 'Retrasadas', value: this.finalReport?.tareas?.retrasadas || 0 },
         { label: 'Canceladas', value: this.finalReport?.tareas?.canceladas || 0 },
         { label: 'Costo simulado', value: `$${this.toNumber(this.finalReport?.expected?.costoTotalSimulado)}` },
-        { label: 'Costo real', value: `$${this.toNumber(this.finalReport?.real?.costoTotalSimulado)}` },
+        { label: 'Costo real', value: `$${this.toNumber(this.finalReport?.real?.costoTotalReal)}` },
       ];
     },
     finalDevelopers() {
       return this.finalReport?.desarrolladores || [];
     },
+  },
+  watch: {
+    selectedProjectId() {
+      this.weeklyProject = null; this.weeklyDevelopers = []; this.weeklyTasks = [];
+      this.finalReport = null; this.weeklyErrorMessage = ''; this.finalErrorMessage = ''; this.finalNotice = '';
+    },
+    weekStart() { this.weeklyProject = null; this.weeklyDevelopers = []; this.weeklyTasks = []; },
+    weekEnd() { this.weeklyProject = null; this.weeklyDevelopers = []; this.weeklyTasks = []; },
   },
   async mounted() {
     const user = await AuthService.checkSession();
@@ -281,14 +295,21 @@ export default {
       return `${year}-${month}-${day}`;
     },
     toIsoStart(dateText) {
-      return new Date(`${dateText}T00:00:00.000Z`).toISOString();
+      return new Date(`${dateText}T00:00:00`).toISOString();
     },
     toIsoEnd(dateText) {
-      return new Date(`${dateText}T23:59:59.999Z`).toISOString();
+      const nextDay = new Date(`${dateText}T00:00:00`);
+      nextDay.setDate(nextDay.getDate() + 1);
+      return nextDay.toISOString();
     },
     async loadWeeklyReports() {
+      if (this.weekEnd < this.weekStart) { this.weeklyErrorMessage = 'La fecha final debe ser igual o posterior a la inicial.'; return; }
+      const requestedProject = this.selectedProjectId;
+      const requestedStart = this.weekStart;
+      const requestedEnd = this.weekEnd;
       this.loadingWeekly = true;
       this.weeklyErrorMessage = '';
+      this.weeklyProject = null; this.weeklyDevelopers = []; this.weeklyTasks = [];
       try {
         const weekStart = this.toIsoStart(this.weekStart);
         const weekEnd = this.toIsoEnd(this.weekEnd);
@@ -298,6 +319,8 @@ export default {
           ReportService.getWeeklyDevelopersReport(this.selectedProjectId, weekStart, weekEnd),
           ReportService.getWeeklyTasksReport(this.selectedProjectId, weekStart, weekEnd),
         ]);
+
+        if (this.selectedProjectId !== requestedProject || this.weekStart !== requestedStart || this.weekEnd !== requestedEnd) return;
 
         if (weeklyProjectResult.status === 'fulfilled') {
           this.weeklyProject = weeklyProjectResult.value;
@@ -309,12 +332,14 @@ export default {
           this.weeklyDevelopers = weeklyDevelopersResult.value?.metrics || [];
         } else {
           this.weeklyDevelopers = [];
+          this.weeklyErrorMessage = 'No se pudo cargar el detalle por desarrollador.';
         }
 
         if (weeklyTasksResult.status === 'fulfilled') {
           this.weeklyTasks = this.normalizeWeeklyTasks(weeklyTasksResult.value);
         } else {
           this.weeklyTasks = [];
+          this.weeklyErrorMessage = 'No se pudo cargar el detalle de tareas.';
         }
       } catch (error) {
         this.weeklyErrorMessage = error?.response?.data?.error || 'No se pudo cargar el reporte semanal.';
@@ -323,12 +348,27 @@ export default {
       }
     },
     async loadFinalReport() {
+      const projectId = this.selectedProjectId;
       this.loadingFinal = true;
       this.finalErrorMessage = '';
+      this.finalNotice = '';
+      this.finalReport = null;
       try {
-        this.finalReport = await ReportService.getFinalProjectReport(this.selectedProjectId);
+        let report;
+        try {
+          report = await ReportService.getFinalProjectReport(projectId);
+        } catch (error) {
+          if (error.response?.status !== 404) throw error;
+          const project = this.projects.find(item => item._id === projectId);
+          if (project?.status !== 'Finalizado') {
+            if (this.selectedProjectId === projectId) this.finalNotice = 'El reporte final estará disponible cuando el proyecto se finalice y se completen las calificaciones.';
+            return;
+          }
+          report = await ReportService.createFinalProjectReport(projectId);
+        }
+        if (this.selectedProjectId === projectId) this.finalReport = report;
       } catch (error) {
-        this.finalErrorMessage = error?.response?.data?.error || 'No se pudo cargar el reporte final.';
+        if (this.selectedProjectId === projectId) this.finalErrorMessage = error?.response?.data?.error || 'No se pudo cargar el reporte final.';
       } finally {
         this.loadingFinal = false;
       }
@@ -340,6 +380,27 @@ export default {
       const n = Number(value || 0);
       return Number.isFinite(n) ? n.toFixed(2) : '0.00';
     },
+    formatTime(value) {
+      if (value && typeof value === 'object') return `${this.toNumber(value.valor)} ${value.unidad || 'horas'}`;
+      return `${this.toNumber(value)} horas`;
+    },
+    timeValueInHours(value) {
+      if (!value || typeof value !== 'object') return Number(value) || 0;
+      const amount = Number(value.valor) || 0;
+      if (value.unidad === 'segundos') return amount / 3600;
+      if (value.unidad === 'minutos') return amount / 60;
+      return amount;
+    },
+    formatDurationHours(value) {
+      const hours = Number(value) || 0;
+      if (hours === 0) return '0 horas';
+      if (hours < 1 / 60) return `${Math.max(1, Math.round(hours * 3600))} segundos`;
+      if (hours < 1) return `${this.toNumber(hours * 60)} minutos`;
+      return `${this.toNumber(hours)} horas`;
+    },
+    formatQuality(value) {
+      return Number(value) > 0 ? this.toNumber(value) : 'Sin calificar';
+    },
     barWidth(value) {
       const n = Number(value || 0);
       if (!Number.isFinite(n)) return 0;
@@ -348,6 +409,7 @@ export default {
     normalizeWeeklyTasks(rawResponse) {
       const source =
         (Array.isArray(rawResponse) && rawResponse) ||
+        (Array.isArray(rawResponse?.tareasCompletadas) && [...rawResponse.tareasCompletadas, ...(rawResponse.tareasEnProgreso || [])]) ||
         rawResponse?.tasks ||
         rawResponse?.tareas ||
         rawResponse?.data ||
@@ -369,17 +431,18 @@ export default {
           task?.desarrollador ||
           task?.developerName ||
           'Sin asignar';
-        const estado = task?.estado || task?.status || '-';
+        const estado = task?.estado || task?.real?.estado || task?.status || '-';
 
         const horasEstimadasRaw =
           task?.duracionEstimadaHoras ??
           task?.horasEstimadas ??
+          task?.horasEsperadas ??
           task?.expected?.horasTotales ??
           task?.estimatedHours;
         const horasInvertidasRaw =
           task?.tiempoInvertidoHoras ??
           task?.horasInvertidas ??
-          task?.real?.tiempoInvertido?.valor ??
+          (task?.real?.tiempoInvertido ? this.timeValueInHours(task.real.tiempoInvertido) : null) ??
           task?.realHours;
         const calidadRaw =
           task?.puntuacionCalidad ??
@@ -393,8 +456,8 @@ export default {
           desarrollador,
           estado,
           horasEstimadas: this.toNumber(horasEstimadasRaw),
-          horasInvertidas: this.toNumber(horasInvertidasRaw),
-          calidad: this.toNumber(calidadRaw),
+          horasInvertidas: this.formatDurationHours(horasInvertidasRaw),
+          calidad: this.formatQuality(calidadRaw),
         };
       });
     },
@@ -402,15 +465,73 @@ export default {
       const content = document.getElementById('report-print-area');
       if (!content) return;
       const printWindow = window.open('', '_blank');
-      if (!printWindow) return;
+      if (!printWindow) {
+        window.alert('Permití las ventanas emergentes para descargar el reporte.');
+        return;
+      }
 
       printWindow.document.write(`
-        <html>
-          <head><title>Reporte</title></head>
-          <body>${content.innerHTML}</body>
+        <!DOCTYPE html>
+        <html lang="es">
+          <head>
+            <meta charset="UTF-8">
+            <title>Smart Assistant - Reporte</title>
+            <style>
+              @page { size: A4 landscape; margin: 14mm; }
+              * { box-sizing: border-box; }
+              body { margin: 0; color: #18304a; font: 11px/1.45 Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              .report-page { max-width: 1100px; margin: 0 auto; }
+              .report-header { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; border-bottom: 3px solid #16845f; padding-bottom: 16px; margin-bottom: 20px; }
+              .brand { color: #16845f; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+              h1 { color: #102a43; font-size: 24px; line-height: 1.2; margin: 8px 0 5px; }
+              .project-name { color: #48627c; font-size: 14px; margin: 0; }
+              .report-meta { text-align: right; color: #526b80; font-size: 10px; line-height: 1.7; }
+              .report-meta strong { display: block; color: #173a50; font-size: 11px; }
+              .card { border: 1px solid #dce6ed; border-radius: 8px; margin-bottom: 15px; }
+              .card-header { background: #edf4f6; color: #153b4a; padding: 10px 14px; font-size: 13px; border-bottom: 1px solid #dce6ed; break-after: avoid; }
+              .card-body { padding: 13px 14px; }
+              .row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+              .kpi-box { background: #f5f9fa; border: 1px solid #e1ebed; border-radius: 6px; padding: 10px; min-height: 57px; break-inside: avoid; }
+              .kpi-box small { display: block; color: #5c7180; font-size: 10px; }
+              .kpi-value { color: #123b46; font-size: 16px; font-weight: 700; margin-top: 3px; overflow-wrap: anywhere; }
+              h6 { color: #24475b; font-size: 12px; margin: 18px 0 8px; break-after: avoid; }
+              table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+              thead { display: table-header-group; }
+              tr { break-inside: avoid; }
+              th, td { padding: 8px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid #e2eaf0; overflow-wrap: anywhere; }
+              th { background: #edf4f6; color: #365568; font-size: 10px; }
+              tbody tr:nth-child(even) { background: #f8fafb; }
+              .alert { background: #edf7fa; border-left: 3px solid #55aabe; color: #315967; padding: 10px 12px; margin-bottom: 12px; }
+              .progress { background: #e3ebed; border-radius: 5px; overflow: hidden; margin-bottom: 3px; }
+              .progress-bar { background: #16845f; height: 100%; }
+              .report-footer { border-top: 1px solid #dce6ed; color: #748997; font-size: 10px; padding-top: 10px; margin-top: 20px; }
+              @media screen { body { background: #e8eef1; padding: 25px; } .report-page { background: white; padding: 35px; box-shadow: 0 4px 18px #1b344322; } }
+            </style>
+          </head>
+          <body>
+            <main class="report-page">
+              <header class="report-header">
+                <div><div class="brand">Smart Assistant</div><h1>Reporte del proyecto</h1><p class="project-name" id="project-name"></p></div>
+                <div class="report-meta"><strong id="report-type"></strong><div id="report-period"></div><div id="report-date"></div></div>
+              </header>
+              <div id="report-content"></div>
+              <footer class="report-footer">Smart Assistant · Gestión de proyectos</footer>
+            </main>
+          </body>
         </html>
       `);
       printWindow.document.close();
+      const project = this.projects.find(item => item._id === this.selectedProjectId);
+      const hasWeekly = !!this.weeklyProject || this.weeklyTasks.length > 0;
+      const formatDate = date => date.split('-').reverse().join('/');
+      printWindow.document.getElementById('project-name').textContent = project?.name || 'Proyecto';
+      printWindow.document.getElementById('report-type').textContent = hasWeekly && this.finalReport
+        ? 'Reporte semanal y final' : (hasWeekly ? 'Reporte semanal' : 'Reporte final');
+      if (hasWeekly && this.weekStart && this.weekEnd) {
+        printWindow.document.getElementById('report-period').textContent = `Período semanal: ${formatDate(this.weekStart)} al ${formatDate(this.weekEnd)}`;
+      }
+      printWindow.document.getElementById('report-date').textContent = `Generado: ${new Date().toLocaleString('es-AR')}`;
+      printWindow.document.getElementById('report-content').appendChild(content.cloneNode(true));
       printWindow.focus();
       printWindow.print();
     },

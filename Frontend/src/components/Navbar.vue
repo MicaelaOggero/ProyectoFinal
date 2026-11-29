@@ -4,17 +4,11 @@
     <div class="container-fluid custom-navbar-inner">
       <!-- Iconos de navegaci?n -->
       <div class="navbar-left-section">
+        <button v-if="isAuthenticated" ref="menuButton" type="button" class="menu-trigger" aria-label="Abrir menú de navegación" aria-controls="navigation-drawer" :aria-expanded="menuOpen" @click="openMenu">
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
         <router-link to="/dashboard" class="nav-link-icon">
           <i class="bi bi-house-door-fill home-icon me-3" title="Inicio"></i>
-        </router-link>
-        <router-link
-          v-if="isAuthenticated && isUserAdmin"
-          to="/reportes"
-          class="reports-link me-3"
-          title="Reportes"
-        >
-          <i class="bi bi-bar-chart-line-fill me-1"></i>
-          Reportes
         </router-link>
         <span v-if="isAuthenticated" class="notification-wrapper me-3" @click="openNotifications">
           <i class="bi bi-bell notification-icon" title="Notificaciones"></i>
@@ -46,7 +40,24 @@
         </div>
       </div>
     </div>
-    <AdminNotifications ref="adminNotifications" @closed="loadNotificationCount" />
+    <Teleport to="body">
+      <div v-if="menuOpen" class="drawer-layer" @keydown.esc.stop="closeMenu" @keydown.tab="trapMenuFocus">
+        <div class="drawer-backdrop" @click="closeMenu"></div>
+        <aside id="navigation-drawer" ref="drawer" class="navigation-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+          <div class="drawer-header"><div><span class="drawer-kicker">SMART ASSISTANT</span><h2 id="drawer-title">Navegación</h2></div><button ref="drawerClose" type="button" class="drawer-close" aria-label="Cerrar menú" @click="closeMenu"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+          <nav class="drawer-links" aria-label="Menú principal">
+            <router-link to="/dashboard" @click="closeMenu"><i class="bi bi-house-door" aria-hidden="true"></i><span>Inicio</span><i class="bi bi-chevron-right drawer-arrow" aria-hidden="true"></i></router-link>
+            <template v-if="isUserAdmin">
+              <span class="drawer-section">GESTIÓN</span>
+              <router-link to="/reportes" @click="closeMenu"><i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Reportes</span><i class="bi bi-chevron-right drawer-arrow" aria-hidden="true"></i></router-link>
+              <router-link to="/auditoria" @click="closeMenu"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Auditoría</span><i class="bi bi-chevron-right drawer-arrow" aria-hidden="true"></i></router-link>
+              <router-link to="/intercambio" @click="closeMenu"><i class="bi bi-arrow-down-up" aria-hidden="true"></i><span>Datos</span><i class="bi bi-chevron-right drawer-arrow" aria-hidden="true"></i></router-link>
+            </template>
+          </nav>
+        </aside>
+      </div>
+    </Teleport>
+    <AdminNotifications ref="adminNotifications" @closed="loadNotificationCount" @read="loadNotificationCount" />
   </nav>
 </template>
 
@@ -65,7 +76,8 @@ export default {
     return {
       logoBrandUrl,
       currentUser: null,
-      notificationCount: 0
+      notificationCount: 0,
+      menuOpen: false
     };
   },
   computed: {
@@ -99,6 +111,21 @@ export default {
     }
   },
   methods: {
+    openMenu() {
+      this.menuOpen = true;
+      this.$nextTick(() => this.$refs.drawerClose?.focus());
+    },
+    closeMenu() {
+      this.menuOpen = false;
+      this.$nextTick(() => this.$refs.menuButton?.focus());
+    },
+    trapMenuFocus(event) {
+      const controls = this.$refs.drawer?.querySelectorAll('a[href], button:not([disabled])');
+      if (!controls?.length) return;
+      const first = controls[0], last = controls[controls.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    },
     isAuthPage() {
       // P?ginas donde no necesitamos verificar la sesi?n
       const authRoutes = ['/login', '/google-callback'];
@@ -126,7 +153,7 @@ export default {
         const todas = Array.isArray(list) ? list : [];
         if (AuthService.isAdmin(this.currentUser)) {
           this.notificationCount = todas.filter(
-            n => !n.resuelta && (
+            n => !n.leida && !n.resuelta && (
               n.tipo === 'CALIFICAR_TAREA' ||
               n.tipo === 'CALIFICAR_PROYECTO_LOTE' ||
               n.tipo === 'RETRASO_TAREA'
@@ -134,13 +161,17 @@ export default {
           ).length;
         } else {
           this.notificationCount = todas.filter(
-            n =>
+            n => !n.leida && (
               n.tipo === 'CALIFICACION_RECIBIDA' ||
               n.tipo === 'TAREA_CALIFICADA' ||
               n.tipo === 'PROYECTO_CALIFICADO' ||
               n.tipo === 'RETRASO_TAREA' ||
-              n.tipo === 'TAREA_ASIGNADA'
+              n.tipo === 'RECORDATORIO_TAREA' ||
+              n.tipo === 'TAREA_ASIGNADA' ||
+              n.tipo === 'ASIGNACION_RETIRADA')
           ).length;
+          const pending = await NotificationService.tareasPendientesPreferencias().catch(() => []);
+          this.notificationCount += pending.length;
         }
       } catch (error) {
         console.error('Error cargando cantidad de notificaciones:', error);
@@ -169,6 +200,23 @@ export default {
 </script>
 
 <style scoped>
+.menu-trigger { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; margin-right: 0.75rem; border: 1px solid rgba(255,255,255,.24); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font-size: 1.6rem; line-height: 1; }
+.menu-trigger:hover { background: rgba(255,255,255,.16); }
+.menu-trigger:focus-visible, .drawer-close:focus-visible, .drawer-links a:focus-visible { outline: 3px solid #78aaff; outline-offset: 2px; }
+.drawer-layer { position: fixed; inset: 0; z-index: 1100; }
+.drawer-backdrop { position: absolute; inset: 0; background: rgba(7, 19, 33, .58); }
+.navigation-drawer { position: absolute; inset: 0 auto 0 0; width: min(340px, 88vw); padding: 28px 20px; background: #fff; box-shadow: 10px 0 35px rgba(8, 25, 45, .2); overflow-y: auto; }
+.drawer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 4px 8px 26px; border-bottom: 1px solid #e5edf4; }
+.drawer-kicker { color: #11835e; font-size: .7rem; font-weight: 800; letter-spacing: .12em; }
+.drawer-header h2 { margin: 7px 0 0; color: #142b43; font-size: 1.35rem; font-weight: 700; }
+.drawer-close { width: 36px; height: 36px; border: 0; border-radius: 9px; background: #f0f5f8; color: #425a70; }
+.drawer-close:hover { background: #e5edf4; }
+.drawer-links { display: flex; flex-direction: column; gap: 5px; padding-top: 18px; }
+.drawer-links a { display: flex; align-items: center; gap: 13px; padding: 12px; border-radius: 9px; color: #304b65; text-decoration: none; font-weight: 600; }
+.drawer-links a > i:first-child { color: #177cbd; font-size: 1.1rem; }
+.drawer-links a:hover, .drawer-links a.router-link-active { color: #075fc7; background: #edf5ff; }
+.drawer-arrow { margin-left: auto; color: #91a5b5; font-size: .8rem; }
+.drawer-section { margin: 18px 12px 6px; color: #8494a4; font-size: .68rem; font-weight: 800; letter-spacing: .11em; }
 /* Misma base que el panel izquierdo del login (var(--primary) + velos de color) */
 .custom-navbar {
   position: relative;
@@ -407,14 +455,13 @@ export default {
 
 @media (max-width: 767.98px) {
   .navbar-left-section {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 0;
   }
   
   .navbar-brand-container {
-    order: -1;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
   }
   
   .navbar-brand-text {
@@ -436,6 +483,9 @@ export default {
     align-items: flex-start;
     gap: 0.25rem;
   }
+  .navbar-logo { height: 52px; max-width: 30vw; }
+  .home-icon { margin-right: 0 !important; }
+  .menu-trigger { margin-right: .2rem; }
 }
 .navbar-logo {
   height: 80px;
@@ -443,5 +493,8 @@ export default {
   max-width: min(90vw, 320px);
   object-fit: contain;
   display: block;
+}
+@media (max-width: 767.98px) {
+  .navbar-logo { height: 52px; max-width: 30vw; }
 }
 </style>

@@ -9,13 +9,15 @@ import {
   obtenerTodasTareasService,
   iniciarTareaService
 } from "./task.service.js";
+import Task from './task.model.js';
+import { auditChanges } from '../audit/audit.changes.js';
 
 export async function crearTask(req, res) {
   try {
     const { projectId } = req.params;
     const taskData = { ...req.body, proyecto: projectId };
 
-    const task = await addTask(taskData);
+    const task = await addTask(taskData, req.user._id);
     res.status(201).json(task);
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -27,8 +29,9 @@ export async function actualizarTask(req, res) {
     const { taskId } = req.params;
     const usuarioId = req.user?._id; // asumimos que el middleware auth agrega req.user
     const taskData = req.body;
-
+    const anterior = await Task.findById(taskId).lean();
     const tareaActualizada = await editTask(taskId, taskData, usuarioId);
+    req.auditCambios = auditChanges(anterior, tareaActualizada, taskData);
     res.json(tareaActualizada);
   } catch (error) {
     res.status(400).json({ error: error.message });

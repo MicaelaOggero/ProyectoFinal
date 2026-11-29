@@ -13,6 +13,22 @@ const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const CATEGORIES = ["frontend", "backend", "testing", "documentacion", "machine learning"];
 const PRIORITIES = ["alta", "media", "baja"];
 
+export async function improveTaskDescriptionService(description) {
+  if (typeof description !== 'string' || !description.trim() || description.length > 5000) {
+    throw new Error('Ingresá una descripción de tarea de hasta 5000 caracteres.');
+  }
+  const completion = await client.responses.create({
+    model: 'gpt-4o-mini', temperature: 0.2,
+    input: [
+      { role: 'system', content: 'Reescribí la descripción de la tarea en español para mejorar su claridad. Conservá el significado y alcance, no inventes requisitos y devolvé solo la descripción reformulada.' },
+      { role: 'user', content: description.trim() }
+    ]
+  });
+  const propuesta = completion.output_text?.trim();
+  if (!propuesta) throw new Error('No se recibió una propuesta de descripción.');
+  return { propuesta };
+}
+
 function validateProjectId(projectId) {
   if (!mongoose.Types.ObjectId.isValid(projectId)) {
     throw new Error("projectId invalido");
