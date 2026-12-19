@@ -1,6 +1,6 @@
 <template>
   <div class="personas-page">
-    <div class="container-fluid px-3 px-lg-4 py-4">
+    <div class="container-fluid personas-container px-3 px-lg-4 py-4">
       <header class="personas-header d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
           <h1 class="personas-title mb-1">Gestión de Personas</h1>
@@ -889,7 +889,11 @@ export default {
   background: linear-gradient(180deg, #f4f7fb 0%, #eef2f7 100%);
 }
 
+.personas-container { max-width: 1480px; margin: 0 auto; }
+.personas-header { padding: 4px 0 2px; }
+
 .personas-title {
+  font-size: clamp(1.7rem, 2.5vw, 2.2rem);
   font-weight: 700;
   letter-spacing: -0.02em;
   color: #1a2332;
@@ -918,7 +922,7 @@ export default {
 
 .personas-panel {
   background: #fff;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
@@ -929,7 +933,7 @@ export default {
 
 .stat-card {
   background: #fff;
-  border-radius: 0.75rem;
+  border-radius: 1rem;
   padding: 1.1rem 1.25rem;
   border: 1px solid rgba(15, 23, 42, 0.06);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
