@@ -7,6 +7,7 @@ import TaskLog from '../task/taskLog.model.js';
 import User from '../users/user.model.js';
 import Simulation from '../simulationAssignment/simulationAssignment.model.js';
 import FinalProjectReport from './report.model.js';
+import PerformanceFeedback from '../performanceFeedback/performanceFeedback.model.js';
 import '../assignment/assignment.model.js';
 import { getWeeklyProjectMetrics, getWeeklyTasksReport, getFinalProjectReport } from './report.service.js';
 
@@ -50,4 +51,33 @@ test('la lectura del reporte final conserva los valores de formatos anteriores',
   const report = await getFinalProjectReport('project');
   assert.equal(report.desarrolladores[0].realHours, 1.5);
   assert.equal(report.desarrolladores[0].promedioCalidad, 4);
+});
+
+test('un reporte final con tiempo corregido se regenera con las nuevas horas y costos', async t => {
+  const stale = { _id: 'report', revisionTiempoPendiente: 'correction-1', real: { tiempoTotalReal: 215 } };
+  t.mock.method(FinalProjectReport, 'findOne', () => ({ sort: () => ({ lean: async () => stale }) }));
+  t.mock.method(Project, 'findById', () => ({ lean: async () => ({
+    estado: 'finalizado', fechaInicioReal: new Date('2026-11-30'), fechaFinReal: new Date('2026-12-08'), puntajeCalidad: 4,
+  }) }));
+  t.mock.method(Task, 'find', () => ({ lean: async () => [{ _id: 't1', desarrolladorAsignado: 'd1', estado: 'completada' }] }));
+  t.mock.method(TaskLog, 'find', () => ({ lean: async () => [{ tarea: 't1', desarrollador: 'd1', puntuacionCalidad: 4, estado: 'completada' }] }));
+  t.mock.method(Session, 'find', () => ({ lean: async () => [{ tareaId: 't1', desarrolladorAsignado: 'd1', tiempoTrabajadoHoras: 2 }] }));
+  t.mock.method(Simulation, 'findOne', () => ({ sort: () => ({ populate: async () => ({ asignaciones: [], tiempoTotalEstimado: 2 }) }) }));
+  t.mock.method(PerformanceFeedback, 'find', () => ({ lean: async () => [] }));
+  t.mock.method(User, 'find', () => ({ select: () => ({ lean: async () => [{ _id: 'd1', costoPorHora: 10, rendimientoHistorico: { promedioPorcentaje: 100 } }] }) }));
+  t.mock.method(FinalProjectReport, 'findOneAndUpdate', (filter, update) => {
+    assert.equal(filter.revisionTiempoPendiente, 'correction-1');
+    return { lean: async () => update.$set };
+  });
+  const report = await getFinalProjectReport('project');
+  assert.deepEqual(report.real.tiempoTotalReal, { valor: 2, unidad: 'horas' });
+  assert.equal(report.real.costoTotalReal, 20);
+  assert.equal(report.desarrolladores[0].promedioRendimiento, 100);
+  assert.equal(report.revisionTiempoPendiente, null);
+});
+
+test('si no puede regenerarse el reporte no devuelve las horas anteriores', async t => {
+  t.mock.method(FinalProjectReport, 'findOne', () => ({ sort: () => ({ lean: async () => ({ revisionTiempoPendiente: 'new-time', real: { tiempoTotalReal: 215 } }) }) }));
+  t.mock.method(Project, 'findById', () => ({ lean: async () => null }));
+  await assert.rejects(getFinalProjectReport('project'), /Proyecto no encontrado/);
 });

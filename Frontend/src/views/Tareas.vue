@@ -112,14 +112,22 @@
           <div class="spinner-border" role="status">
             <span class="visually-hidden">Cargando...</span>
           </div>
+          <p class="mt-3 mb-0 text-muted">Cargando tareas...</p>
         </div>
         <div v-else-if="filteredTasks.length === 0" class="text-center py-4 text-muted">
           No hay tareas disponibles
         </div>
         <div v-else>
-          <table class="table table-hover">
+          <div class="task-order-toolbar">
+            <span id="task-order-help"><i class="bi bi-grip-vertical" aria-hidden="true"></i>Arrastrá las tareas para elegir cuáles ver primero.</span>
+            <button v-if="taskOrder.length" type="button" class="task-order-reset" @click="resetTaskOrder">Restablecer orden</button>
+          </div>
+          <p class="task-order-announcement" role="status" aria-live="polite">{{ taskOrderNotice }}</p>
+          <div class="table-responsive">
+          <table class="table table-hover task-order-table">
             <thead>
               <tr>
+                <th scope="col" class="task-order-column"><span class="visually-hidden">Orden</span></th>
                 <th scope="col">Descripción</th>
                 <th scope="col">Proyecto</th>
                 <th scope="col">Asignada a</th>
@@ -131,7 +139,13 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="task in filteredTasks" :key="task._id">
+              <tr v-for="(task, index) in filteredTasks" :key="task._id" :class="{ 'task-row-dragging': draggedTaskId === task._id, 'task-drop-before': dropTaskId === task._id && dropDirection === 'before', 'task-drop-after': dropTaskId === task._id && dropDirection === 'after' }" @dragover="dragOverTask($event, task._id)" @drop="dropTask($event, task._id)">
+                <td class="task-order-column">
+                  <div class="task-order-controls">
+                    <button type="button" class="task-drag-handle" :draggable="filteredTasks.length > 1" :disabled="filteredTasks.length < 2" :aria-label="'Reordenar: ' + task.descripcion" aria-describedby="task-order-help" title="Arrastrar para reordenar. También podés usar las flechas arriba y abajo." @dragstart="startTaskDrag($event, task._id)" @dragend="endTaskDrag" @keydown.up.prevent="moveTaskByStep(task._id, -1)" @keydown.down.prevent="moveTaskByStep(task._id, 1)"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+                    <div class="task-order-arrows"><button type="button" :disabled="index === 0" :aria-label="'Subir tarea: ' + task.descripcion" title="Subir tarea" @click="moveTaskByStep(task._id, -1)"><i class="bi bi-chevron-up" aria-hidden="true"></i></button><button type="button" :disabled="index === filteredTasks.length - 1" :aria-label="'Bajar tarea: ' + task.descripcion" title="Bajar tarea" @click="moveTaskByStep(task._id, 1)"><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>
+                  </div>
+                </td>
                 <td>
                   <div class="fw-bold">{{ task.descripcion }}</div>
                   <small class="text-muted" v-if="task.habilidadesRequeridas && task.habilidadesRequeridas.length > 0">
@@ -222,6 +236,7 @@
               </tr>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>
@@ -454,205 +469,17 @@
     </div>
 
     <!-- Modal para Ver Detalles -->
-    <div class="modal fade" id="viewTaskModal" tabindex="-1" aria-labelledby="viewTaskModalLabel" aria-hidden="true">
-      <div class="modal-dialog modal-xl">
+    <div class="modal fade task-detail-modal" id="viewTaskModal" tabindex="-1" aria-labelledby="viewTaskModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-          <div class="modal-header bg-primary text-white">
+          <div class="modal-header">
             <h5 class="modal-title" id="viewTaskModalLabel">
-              <i class="bi bi-info-circle me-2"></i>Detalles Completos de la Tarea
+              <i class="bi bi-list-task me-2" aria-hidden="true"></i>Detalle de la tarea
             </h5>
-            <button type="button" class="btn-close btn-close-white" @click="closeViewModal" aria-label="Close"></button>
+            <button type="button" class="btn-close" @click="closeViewModal" aria-label="Cerrar detalle de la tarea"></button>
           </div>
           <div class="modal-body" v-if="selectedTask">
-            <!-- Información Principal -->
-            <div class="row mb-4">
-              <div class="col-md-8">
-                <h5 class="mb-3">
-                  <i class="bi bi-file-text me-2"></i>{{ selectedTask.descripcion }}
-                </h5>
-                
-                <div class="mb-3">
-                  <h6><i class="bi bi-tags me-2"></i>Habilidades Requeridas</h6>
-                  <div v-if="selectedTask.habilidadesRequeridas && selectedTask.habilidadesRequeridas.length > 0">
-                    <span 
-                      v-for="skill in selectedTask.habilidadesRequeridas" 
-                      :key="skill" 
-                      class="badge bg-primary me-1 mb-1"
-                    >
-                      {{ skill }}
-                    </span>
-                  </div>
-                  <p v-else class="text-muted mb-0">No especificadas</p>
-                </div>
-              </div>
-              <div class="col-md-4">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-info-circle me-2"></i>Estado y Prioridad</h6>
-                    <div class="mb-2">
-                      <strong>Estado:</strong><br>
-                      <span class="badge fs-6" :class="getStatusClass(selectedTask.estado)">
-                        {{ getStatusText(selectedTask.estado) }}
-                      </span>
-                    </div>
-                    <div class="mb-2">
-                      <strong>Prioridad:</strong><br>
-                      <span class="badge fs-6" :class="getPriorityClass(selectedTask.prioridad)">
-                        {{ getPriorityText(selectedTask.prioridad) }}
-                      </span>
-                    </div>
-                    <div class="mb-2">
-                      <strong>Dificultad:</strong><br>
-                      <span class="badge bg-info fs-6">{{ selectedTask.nivelDificultad }}/5</span>
-                    </div>
-                    <div v-if="selectedTask.categoria">
-                      <strong>Categoría:</strong><br>
-                      <span class="badge bg-secondary fs-6">{{ selectedTask.categoria }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Información del Proyecto y Asignación -->
-            <div class="row mb-4">
-              <div class="col-md-6">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-folder me-2"></i>Proyecto</h6>
-                    <p class="mb-0">
-                      <strong>{{ getProjectName(selectedTask.proyecto) }}</strong>
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-person me-2"></i>Asignación</h6>
-                    <p class="mb-0">
-                      <span v-if="selectedTask.desarrolladorAsignado">
-                        <strong>{{ getDeveloperName(selectedTask.desarrolladorAsignado) }}</strong>
-                        <span v-if="selectedTask.desarrolladorAsignado.email" class="text-muted d-block small">
-                          {{ selectedTask.desarrolladorAsignado.email }}
-                        </span>
-                      </span>
-                      <span v-else class="text-muted">Sin asignar</span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Tiempos y Fechas -->
-            <div class="row mb-4">
-              <div class="col-md-6">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-clock me-2"></i>Tiempos</h6>
-                    <div class="mb-2">
-                      <strong>Tiempo Estimado:</strong>
-                      <span class="ms-2">{{ selectedTask.tiempoEstimadoHoras || 'No especificado' }} horas</span>
-                    </div>
-                    <div class="mb-2">
-                      <strong>Tiempo Invertido:</strong>
-                      <span class="ms-2">{{ selectedTask.tiempoInvertidoHoras || 0 }} horas</span>
-                    </div>
-                    <div v-if="selectedTask.tiempoEstimadoHoras && selectedTask.tiempoInvertidoHoras">
-                      <strong>Progreso:</strong>
-                      <div class="progress mt-2" style="height: 20px;">
-                        <div 
-                          class="progress-bar" 
-                          :class="getProgressClass(selectedTask.tiempoInvertidoHoras, selectedTask.tiempoEstimadoHoras)"
-                          role="progressbar" 
-                          :style="{ width: getProgressPercentage(selectedTask.tiempoInvertidoHoras, selectedTask.tiempoEstimadoHoras) + '%' }"
-                        >
-                          {{ getProgressPercentage(selectedTask.tiempoInvertidoHoras, selectedTask.tiempoEstimadoHoras) }}%
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-calendar me-2"></i>Fechas</h6>
-                    <div class="mb-2" v-if="selectedTask.fechaEstimadaInicio">
-                      <strong>Inicio Estimado:</strong>
-                      <span class="ms-2">{{ formatDate(selectedTask.fechaEstimadaInicio) }}</span>
-                    </div>
-                    <div class="mb-2" v-if="selectedTask.fechaEstimadaFin">
-                      <strong>Fin Estimado:</strong>
-                      <span class="ms-2">{{ formatDate(selectedTask.fechaEstimadaFin) }}</span>
-                    </div>
-                    <div class="mb-2" v-if="selectedTask.fechaRealInicio">
-                      <strong>Inicio Real:</strong>
-                      <span class="ms-2 text-success">{{ formatDate(selectedTask.fechaRealInicio) }}</span>
-                    </div>
-                    <div class="mb-2" v-if="selectedTask.fechaRealFin">
-                      <strong>Fin Real:</strong>
-                      <span class="ms-2 text-success">{{ formatDate(selectedTask.fechaRealFin) }}</span>
-                    </div>
-                    <div class="mb-2" v-if="selectedTask.fechaCreacion">
-                      <strong>Creada:</strong>
-                      <span class="ms-2 text-muted small">{{ formatDate(selectedTask.fechaCreacion) }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Historial de Cambios -->
-            <div class="row mb-4" v-if="selectedTask.historial && selectedTask.historial.length > 0">
-              <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-clock-history me-2"></i>Historial de Cambios</h6>
-                    <div class="table-responsive">
-                      <table class="table table-sm table-hover">
-                        <thead>
-                          <tr>
-                            <th>Campo</th>
-                            <th>Valor Anterior</th>
-                            <th>Valor Nuevo</th>
-                            <th>Fecha</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr v-for="(entry, index) in selectedTask.historial" :key="index">
-                            <td>{{ entry.campo }}</td>
-                            <td>{{ entry.valorAnterior }}</td>
-                            <td>{{ entry.valorNuevo }}</td>
-                            <td>{{ formatDate(entry.fechaCambio) }}</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Comentarios -->
-            <div class="row" v-if="selectedTask.comentarios && selectedTask.comentarios.length > 0">
-              <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                  <div class="card-body">
-                    <h6 class="card-title"><i class="bi bi-chat-dots me-2"></i>Comentarios</h6>
-                    <div v-for="(comentario, index) in selectedTask.comentarios" :key="index" class="mb-3 pb-3 border-bottom">
-                      <div class="d-flex justify-content-between align-items-start">
-                        <div>
-                          <strong>{{ getDeveloperName(comentario.usuario) }}</strong>
-                          <span class="text-muted small ms-2">{{ formatDate(comentario.fecha) }}</span>
-                        </div>
-                      </div>
-                      <p class="mb-0 mt-1">{{ comentario.mensaje }}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <TaskDetails :task="selectedTask" :project-name="getProjectName(selectedTask.proyecto)" :developer-name="getDeveloperName(selectedTask.desarrolladorAsignado)" :can-edit-time="!!user && (isUserAdmin || (selectedTask.desarrolladorAsignado?._id || selectedTask.desarrolladorAsignado) === user._id)" @time-updated="applyTimeCorrection" />
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" @click="closeViewModal">
@@ -1282,9 +1109,12 @@ import AuthService from '../services/auth.service.js';
 import AssignmentService from '../services/assignment.service.js';
 import ValidationService from '../services/validation.service.js';
 import SkillsService from '../services/skills.service.js';
+import TaskDetails from '../components/TaskDetails.vue';
+import { applyTaskOrder, moveVisibleTask } from '../utils/taskOrder.js';
 
 export default {
   name: 'TareasView',
+  components: { TaskDetails },
   data() {
     return {
       // Modales
@@ -1295,12 +1125,17 @@ export default {
       // Datos
       tasks: [],
       filteredTasks: [],
+      taskOrder: [],
+      taskOrderNotice: '',
+      draggedTaskId: null,
+      dropTaskId: null,
+      dropDirection: 'before',
       projects: [],
       users: [],
       user: null,
       
       // Estados
-      loading: false,
+      loading: true,
       saving: false,
       isEditing: false,
       errorMessage: '',
@@ -1363,6 +1198,11 @@ export default {
     };
   },
   computed: {
+    taskOrderKey() {
+      if (!this.user?._id) return null;
+      const company = this.user.empresa?._id || this.user.empresa || 'sin-empresa';
+      return `smartassistant:task-order:v1:${company}:${this.user._id}`;
+    },
     isUserAdmin() {
       return this.user && this.user.rol === 'admin';
     },
@@ -1401,20 +1241,82 @@ export default {
     }
   },
   async mounted() {
-    this.taskModalInstance = new Modal(document.getElementById('taskModal'));
-    this.viewModalInstance = new Modal(document.getElementById('viewTaskModal'));
-    this.assignmentTypeModalInstance = new Modal(document.getElementById('assignmentTypeModal'));
-    
-    // Cargar usuario actual
-    this.user = await AuthService.getCurrentUser();
-    
-    // Cargar datos iniciales
-    await this.loadProjects();
-    await this.loadUsers();
-    await this.loadSkills();
-    await this.loadTasks();
+    try {
+      this.taskModalInstance = new Modal(document.getElementById('taskModal'));
+      this.viewModalInstance = new Modal(document.getElementById('viewTaskModal'));
+      this.assignmentTypeModalInstance = new Modal(document.getElementById('assignmentTypeModal'));
+
+      this.user = await AuthService.getCurrentUser();
+      this.loadTaskOrder();
+
+      await this.loadProjects();
+      await this.loadUsers();
+      await this.loadSkills();
+      await this.loadTasks();
+    } finally {
+      this.loading = false;
+    }
   },
   methods: {
+    applyTimeCorrection(updated) {
+      const task = this.tasks.find(item => item._id === updated._id);
+      if (task) Object.assign(task, updated);
+      if (this.selectedTask?._id === updated._id) Object.assign(this.selectedTask, updated);
+      this.filterTasks();
+    },
+    loadTaskOrder() {
+      this.taskOrder = [];
+      if (!this.taskOrderKey) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(this.taskOrderKey) || '[]');
+        if (Array.isArray(saved)) this.taskOrder = [...new Set(saved.filter(id => typeof id === 'string' && id.length < 128))].slice(0, 10000);
+      } catch { /* Un orden ausente o inválido no impide consultar las tareas. */ }
+    },
+    startTaskDrag(event, id) {
+      this.draggedTaskId = id;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    },
+    dragOverTask(event, id) {
+      if (!this.draggedTaskId || this.draggedTaskId === id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      this.dropTaskId = id;
+      const source = this.filteredTasks.findIndex(task => task._id === this.draggedTaskId);
+      const target = this.filteredTasks.findIndex(task => task._id === id);
+      this.dropDirection = source < target ? 'after' : 'before';
+    },
+    dropTask(event, id) {
+      if (!this.draggedTaskId) return;
+      event.preventDefault();
+      this.reorderTask(this.draggedTaskId, id);
+      this.endTaskDrag();
+    },
+    endTaskDrag() { this.draggedTaskId = null; this.dropTaskId = null; },
+    moveTaskByStep(id, step) {
+      const index = this.filteredTasks.findIndex(task => task._id === id);
+      const target = this.filteredTasks[index + step];
+      if (index >= 0 && target) this.reorderTask(id, target._id);
+    },
+    reorderTask(sourceId, targetId) {
+      if (sourceId === targetId) return;
+      const visible = this.filteredTasks.map(task => task._id);
+      if (!visible.includes(sourceId) || !visible.includes(targetId)) return;
+      const fullOrder = [...new Set([...this.taskOrder, ...this.tasks.map(task => task._id)])];
+      this.taskOrder = moveVisibleTask(fullOrder, visible, sourceId, targetId);
+      this.filterTasks();
+      this.taskOrderNotice = 'Orden actualizado.';
+      try {
+        if (this.taskOrderKey) localStorage.setItem(this.taskOrderKey, JSON.stringify(this.taskOrder));
+      } catch { this.taskOrderNotice = 'Orden actualizado para esta sesión. No se pudo guardar en el navegador.'; }
+    },
+    resetTaskOrder() {
+      this.taskOrder = [];
+      this.filterTasks();
+      this.taskOrderNotice = 'Se restableció el orden original.';
+      try { if (this.taskOrderKey) localStorage.removeItem(this.taskOrderKey); }
+      catch { this.taskOrderNotice = 'Se restableció el orden para esta sesión.'; }
+    },
     // Cargar proyectos
     async loadProjects() {
       try {
@@ -1523,7 +1425,8 @@ export default {
     
     // Filtrar tareas
     filterTasks() {
-      this.filteredTasks = this.tasks.filter(task => {
+      this.endTaskDrag();
+      this.filteredTasks = applyTaskOrder(this.tasks.filter(task => {
         const statusMatch = !this.selectedStatus || task.estado === this.selectedStatus;
         const priorityMatch = !this.selectedPriority || task.prioridad === this.selectedPriority;
         
@@ -1536,7 +1439,7 @@ export default {
         }
         
         return statusMatch && priorityMatch && projectMatch;
-      });
+      }), this.taskOrder);
     },
     
     // Abrir modal de creación
@@ -3288,6 +3191,27 @@ export default {
 </script>
 
 <style scoped>
+.task-order-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; color: #718297; font-size: .79rem; }
+.task-order-toolbar i { margin-right: 5px; }
+.task-order-reset { border: 0; background: transparent; color: #477ab0; padding: 4px 0; font-size: .76rem; }
+.task-order-reset:hover { text-decoration: underline; }
+.task-order-announcement { margin: 0; font-size: .74rem; color: #547965; }
+.task-order-announcement:not(:empty) { margin-bottom: 10px; }
+.task-order-table .task-order-column { width: 54px; min-width: 54px; padding: 6px 3px; }
+.task-order-controls { display: flex; align-items: center; gap: 1px; }
+.task-drag-handle { display: inline-flex; align-items: center; justify-content: center; padding: 0; width: 26px; height: 36px; color: #96a5b4; background: transparent; border: 0; border-radius: 6px; cursor: grab; font-size: 1.2rem; }
+.task-drag-handle:hover { background: #edf3f9; color: #376ca4; }
+.task-drag-handle:active { cursor: grabbing; }
+.task-drag-handle:disabled { opacity: .35; cursor: default; }
+.task-drag-handle:focus-visible, .task-order-arrows button:focus-visible, .task-order-reset:focus-visible { outline: 2px solid #699ed6; outline-offset: 1px; }
+.task-order-arrows { display: flex; flex-direction: column; }
+.task-order-arrows button { display: inline-flex; align-items: center; justify-content: center; width: 21px; height: 21px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #8294a7; font-size: .65rem; }
+.task-order-arrows button:hover:not(:disabled) { color: #316ca8; background: #eaf2fb; }
+.task-order-arrows button:disabled { opacity: .2; }
+.task-row-dragging { opacity: .4; }
+.task-order-table .task-drop-before > td { box-shadow: inset 0 3px #408be0; }
+.task-order-table .task-drop-after > td { box-shadow: inset 0 -3px #408be0; }
+@media (pointer: coarse) { .task-order-table .task-order-column { width: 60px; min-width: 60px; }.task-order-arrows button { width: 28px; height: 28px; } }
 /* Botones de acción */
 .btn-group .btn {
   margin-right: 2px;
@@ -3528,4 +3452,15 @@ export default {
   display: block;
   margin-bottom: 0.25rem;
 }
+
+.task-detail-modal .modal-dialog { max-width: 960px; width: calc(100% - 32px); margin-left: auto; margin-right: auto; }
+.task-detail-modal .modal-content { border: 1px solid #dfe7ef; border-radius: 18px; box-shadow: 0 20px 70px rgba(12, 30, 49, .2); overflow: hidden; }
+.task-detail-modal .modal-header { padding: 18px 24px; border-bottom: 1px solid #e3eaf2; background: #fff; color: #2b435b; }
+.task-detail-modal .modal-title { font-size: .95rem; font-weight: 600; }
+.task-detail-modal .modal-title i { color: #4785bc; }
+.task-detail-modal .modal-body { background: #f5f8fc; padding: 20px; }
+.task-detail-modal .modal-footer { padding: 12px 24px; background: #fff; border-top: 1px solid #e3eaf2; }
+.task-detail-modal .modal-footer .btn { padding: 7px 20px; border-radius: 8px; background: #edf2f7; border-color: #e1e8f0; color: #425b73; font-size: .85rem; }
+.task-detail-modal .modal-footer .btn:hover { background: #e0e9f2; }
+@media (max-width: 640px) { .task-detail-modal .modal-dialog { width: calc(100% - 16px); }.task-detail-modal .modal-body { padding: 12px; }.task-detail-modal .modal-header { padding: 16px; } }
 </style>

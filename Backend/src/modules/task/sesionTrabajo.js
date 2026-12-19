@@ -37,6 +37,7 @@ const sesionTrabajoSchema = new mongoose.Schema({
     type: String,
     default: ""
   },
+  revisionTiempo: { type: Number, default: 0 },
   estado: {
     type: String,
     enum: ["activa", "cerrada"],

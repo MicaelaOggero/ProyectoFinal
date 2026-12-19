@@ -1,345 +1,58 @@
 <template>
-  <div class="container-fluid">
-    <!-- Encabezado con botón de regreso -->
-    <div class="d-flex justify-content-between align-items-center mt-3 mb-4">
-      <div class="d-flex align-items-center">
-        <button class="btn btn-outline-secondary me-3" @click="$router.go(-1)">
-          <i class="bi bi-arrow-left"></i> Volver
-        </button>
-        <h1>Mi Perfil</h1>
-      </div>
-      <div class="d-flex gap-2">
-        <button 
-          class="btn btn-primary" 
-          @click="editProfile"
-          v-if="!user || (user.rol && user.rol.toLowerCase() !== 'admin')"
-        >
-          <i class="bi bi-pencil me-2"></i>Editar Perfil
-        </button>
-      </div>
-    </div>
+  <div class="my-profile-page">
+    <nav class="profile-breadcrumb" aria-label="Ruta de navegación"><button type="button" @click="$router.go(-1)"><i class="bi bi-arrow-left" aria-hidden="true"></i>Volver</button><span aria-hidden="true">/</span><span>Mi perfil</span></nav>
+    <div v-if="loading" class="profile-panel profile-state" role="status"><div class="spinner-border text-primary" aria-hidden="true"></div><p>Cargando tu perfil...</p></div>
+    <div v-else-if="error" class="alert alert-danger" role="alert"><h1 class="h5">No pudimos cargar tu perfil</h1><p>{{ error }}</p><button class="btn btn-outline-danger" @click="loadUserProfile">Reintentar</button></div>
+    <template v-else-if="user">
+      <header class="profile-panel profile-hero">
+        <div class="profile-identity"><div class="profile-avatar" aria-hidden="true">{{ userInitials }}</div><div class="profile-identity-text"><span class="profile-eyebrow">MI PERFIL</span><h1>{{ user.nombre }} {{ user.apellido }}</h1><div class="profile-identity-meta"><span class="profile-role"><i class="bi bi-person-badge" aria-hidden="true"></i>{{ roleLabel }}</span><span class="profile-email"><i class="bi bi-envelope" aria-hidden="true"></i>{{ user.email }}</span></div></div></div>
+        <button v-if="isDeveloper" type="button" class="profile-edit-button" @click="editProfile"><i class="bi bi-pencil-square" aria-hidden="true"></i>Editar perfil</button>
+      </header>
 
-    <!-- Loading -->
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Cargando...</span>
-      </div>
-      <p class="mt-2">Cargando tu perfil...</p>
-    </div>
+      <section v-if="isDeveloper" class="profile-metrics" aria-label="Resumen profesional">
+        <div class="profile-metric"><span class="profile-icon blue"><i class="bi bi-code-slash" aria-hidden="true"></i></span><div><strong>{{ user.habilidades?.length || 0 }}</strong><span>Habilidades técnicas</span></div></div>
+        <div class="profile-metric"><span class="profile-icon violet"><i class="bi bi-briefcase" aria-hidden="true"></i></span><div><strong>{{ user.aniosExperiencia ?? '—' }}<small v-if="user.aniosExperiencia != null"> años</small></strong><span>Experiencia</span></div></div>
+        <div class="profile-metric"><span class="profile-icon green"><i class="bi bi-currency-dollar" aria-hidden="true"></i></span><div><strong>{{ hourlyCost }}</strong><span>Costo por hora</span></div></div>
+        <div class="profile-metric"><span class="profile-icon amber"><i class="bi bi-star" aria-hidden="true"></i></span><div><strong>{{ formatCalificacionPromedio(user.puntuacionPromedioCalidad) }}</strong><span>Calificación de calidad</span><small class="profile-metric-note">{{ user.puntuacionPromedioCalidad?.tareasCalificadas ? user.puntuacionPromedioCalidad.tareasCalificadas + ' tareas calificadas' : 'Sin calificaciones todavía' }}</small></div></div>
+      </section>
+      <section v-else class="profile-metrics" aria-label="Resumen de proyectos">
+        <div class="profile-metric"><span class="profile-icon blue"><i class="bi bi-folder2" aria-hidden="true"></i></span><div><strong>{{ projectStats.totalProyectos }}</strong><span>Proyectos</span></div></div>
+        <div class="profile-metric"><span class="profile-icon green"><i class="bi bi-play-circle" aria-hidden="true"></i></span><div><strong>{{ projectStats.proyectosActivos }}</strong><span>En curso</span></div></div>
+        <div class="profile-metric"><span class="profile-icon amber"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span><div><strong>{{ projectStats.proyectosPendientes }}</strong><span>Pendientes</span></div></div>
+        <div class="profile-metric"><span class="profile-icon violet"><i class="bi bi-check2-circle" aria-hidden="true"></i></span><div><strong>{{ projectStats.proyectosFinalizados }}</strong><span>Finalizados</span></div></div>
+      </section>
 
-    <!-- Error -->
-    <div v-else-if="error" class="alert alert-danger" role="alert">
-      <h4 class="alert-heading">Error</h4>
-      <p>{{ error }}</p>
-      <button class="btn btn-outline-danger" @click="loadUserProfile">Reintentar</button>
-    </div>
-
-    <!-- Perfil del Usuario -->
-    <div v-else-if="user" class="row">
-      <!-- Información Principal -->
-      <div class="col-md-8">
-        <div class="card mb-4">
-          <div class="card-header bg-primary text-white">
-            <div class="d-flex align-items-center">
-              <div class="user-avatar me-3">
-                <i class="bi bi-person-circle"></i>
-              </div>
-              <div>
-                <h3 class="mb-0">{{ user.nombre }} {{ user.apellido }}</h3>
-                <p class="mb-0 opacity-75">{{ user.email }}</p>
-              </div>
-            </div>
-          </div>
-          <div class="card-body">
-            <div class="row">
-              <div class="col-md-6" v-if="user && user.rol !== 'admin'">
-                <h5>Información Personal</h5>
-                <ul class="list-unstyled">
-                  <li class="mb-2">
-                    <i class="bi bi-card-text me-2 text-muted"></i>
-                    <strong>DNI:</strong> {{ user.dni || 'No especificado' }}
-                  </li>
-                  <li class="mb-2">
-                    <i class="bi bi-shield-check me-2 text-muted"></i>
-                    <strong>Rol:</strong> 
-                    <span class="badge" :class="getRoleClass(user.rol)">
-                      {{ user.rol === 'admin' ? 'Administrador' : 'Desarrollador' }}
-                    </span>
-                  </li>
-                  <li class="mb-2">
-                    <i class="bi bi-currency-dollar me-2 text-muted"></i>
-                    <strong>Costo por Hora:</strong> ${{ user.costoPorHora || 'No especificado' }}
-                  </li>
-                  <li class="mb-2" v-if="user.aniosExperiencia">
-                    <i class="bi bi-calendar-check me-2 text-muted"></i>
-                    <strong>Experiencia:</strong> {{ user.aniosExperiencia }} años
-                  </li>
-                </ul>
-              </div>
-              <div class="col-md-6" v-if="user && user.rol !== 'admin'">
-                <h5>Información del Sistema</h5>
-                <ul class="list-unstyled">
-                  <li class="mb-2">
-                    <i class="bi bi-calendar-plus me-2 text-muted"></i>
-                    <strong>Fecha de Registro:</strong> {{ formatDate(user.fechaCreacion) }}
-                  </li>
-                
-                  <li class="mb-2" v-if="user.googleId">
-                    <i class="bi bi-google me-2 text-muted"></i>
-                    <strong>Registrado con:</strong> Google
-                  </li>
-                  <li class="mb-2" v-if="user.approved !== undefined">
-                    <i class="bi bi-check-circle me-2 text-muted"></i>
-                    <strong>Estado de Aprobación:</strong> 
-                    <span class="badge" :class="user.approved ? 'bg-success' : 'bg-warning'">
-                      {{ user.approved ? 'Aprobado' : 'Pendiente' }}
-                    </span>
-                  </li>
-                </ul>
-              </div>
-              <!-- Información Personal para Administrador -->
-              <div class="col-md-12" v-if="user.rol === 'admin'">
-                <h5>Información Personal</h5>
-                <ul class="list-unstyled">
-                  <li class="mb-2">
-                    <i class="bi bi-card-text me-2 text-muted"></i>
-                    <strong>DNI:</strong> {{ user.dni || 'No especificado' }}
-                  </li>
-                  <li class="mb-2">
-                    <i class="bi bi-shield-check me-2 text-muted"></i>
-                    <strong>Rol:</strong> 
-                    <span class="badge" :class="getRoleClass(user.rol)">
-                      {{ user.rol === 'admin' ? 'Administrador' : 'Desarrollador' }}
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
-          </div>
+      <div class="profile-layout">
+        <div class="profile-sidebar">
+          <section class="profile-panel profile-section" aria-labelledby="my-info-title">
+            <div class="profile-section-heading"><span class="profile-icon blue"><i class="bi bi-person-vcard" aria-hidden="true"></i></span><div><h2 id="my-info-title">Información personal</h2><p>Los datos de tu cuenta</p></div></div>
+            <dl class="profile-facts"><div><dt>DNI</dt><dd>{{ user.dni || 'No especificado' }}</dd></div><div><dt>Rol</dt><dd>{{ roleLabel }}</dd></div><div><dt>Fecha de registro</dt><dd>{{ formatDate(user.fechaCreacion || user.createdAt) }}</dd></div><div v-if="user.googleId"><dt>Acceso vinculado</dt><dd>Google</dd></div></dl>
+          </section>
+          <section v-if="isDeveloper" class="profile-panel profile-section" aria-labelledby="my-skills-title">
+            <div class="profile-section-heading"><span class="profile-icon violet"><i class="bi bi-code-square" aria-hidden="true"></i></span><div><h2 id="my-skills-title">Habilidades técnicas</h2><p>Conocimientos y nivel</p></div><span class="profile-count">{{ user.habilidades?.length || 0 }}</span></div>
+            <div v-if="user.habilidades?.length" class="profile-skills"><div v-for="(skill, index) in user.habilidades" :key="index" class="profile-skill"><div class="profile-skill-heading"><h3>{{ skill.nombre }}</h3><span>{{ getNivelText(skill.nivel) }}</span></div><div class="profile-skill-scale" role="progressbar" :aria-label="'Nivel de ' + skill.nombre" :aria-valuenow="Number(skill.nivel)" aria-valuemin="0" aria-valuemax="5"><span :style="{ width: Math.min(100, Math.max(0, Number(skill.nivel) / 5 * 100)) + '%' }"></span></div><small>Nivel {{ skill.nivel }} de 5</small></div></div>
+            <div v-else class="profile-empty"><i class="bi bi-code-slash" aria-hidden="true"></i><p>Agregá tus habilidades para completar tu perfil.</p><button type="button" class="profile-text-button" @click="editProfile">Agregar habilidades <i class="bi bi-arrow-right" aria-hidden="true"></i></button></div>
+          </section>
+          <section v-if="isDeveloper" class="profile-panel profile-section" aria-labelledby="my-preferences-title">
+            <div class="profile-section-heading"><span class="profile-icon green"><i class="bi bi-sliders" aria-hidden="true"></i></span><div><h2 id="my-preferences-title">Preferencias de trabajo</h2><p>Intereses para próximos proyectos</p></div></div>
+            <p class="profile-preference-copy">{{ preferenceText || 'Todavía no registraste tus preferencias.' }}</p>
+            <div v-if="user.preferenciasHabilidad?.length" class="rated-preferences"><div v-for="preference in user.preferenciasHabilidad" :key="preference.habilidad"><span>{{ preference.habilidad }}</span><strong>{{ Number(preference.puntuacionPromedio || 0).toFixed(1) }} / 5</strong></div><small>Según tus calificaciones de tareas.</small></div>
+          </section>
         </div>
-
-        <!-- Habilidades -->
-        <div v-if="user && user.rol !== 'admin'" class="card mb-4">
-          <div class="card-header bg-success text-white">
-            <h4 class="mb-0">
-              <i class="bi bi-tools me-2"></i>
-              Habilidades Técnicas
-            </h4>
-          </div>
-          <div class="card-body">
-            <div v-if="user.habilidades && user.habilidades.length > 0" class="row">
-              <div v-for="(skill, index) in user.habilidades" :key="index" class="col-md-6 mb-3">
-                <div class="card border-success h-100">
-                  <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start">
-                      <h6 class="card-title text-success mb-2">{{ skill.nombre }}</h6>
-                      <span class="badge bg-success">{{ getNivelText(skill.nivel) }}</span>
-                    </div>
-                    <div class="skill-level-bar mb-2">
-                      <div class="progress" style="height: 8px;">
-                        <div class="progress-bar bg-success" 
-                             :style="{ width: (skill.nivel / 5) * 100 + '%' }"></div>
-                      </div>
-                      <small class="text-muted">Nivel {{ skill.nivel }}/5</small>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div v-else class="text-center text-muted py-4">
-              <i class="bi bi-tools" style="font-size: 3rem; opacity: 0.5;"></i>
-              <p class="mt-2">No se han registrado habilidades técnicas.</p>
-              <button class="btn btn-outline-success btn-sm" @click="editProfile">
-                <i class="bi bi-plus-circle me-1"></i>Agregar Habilidades
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Calendario de Disponibilidad -->
-        <div v-if="user && user.rol !== 'admin'" class="card mb-4">
-          <div class="card-header bg-warning text-dark">
-            <h4 class="mb-0">
-              <i class="bi bi-calendar3 me-2"></i>
-              Calendario de Disponibilidad
-            </h4>
-          </div>
-          <div class="card-body">
-            <div v-if="calendarLoading" class="text-center py-4">
-              <div class="spinner-border text-warning" role="status">
-                <span class="visually-hidden">Cargando calendario...</span>
-              </div>
-              <p class="mt-2">Cargando calendario...</p>
-            </div>
-            <CalendarAvailability 
-              v-else
-              ref="calendarAvailability"
-              :user-calendar="userCalendar"
-              :user-id="user._id"
-              @update-availability="handleUpdateAvailability"
-              @remove-availability="handleRemoveAvailability"
-              @initialize-default-availability="handleInitializeDefaultAvailability"
-              @update-work-days-config="handleUpdateWorkDaysConfig"
-              @load-assigned-tasks="handleLoadAssignedTasks"
-              @update-calendar-data="handleUpdateCalendarData"
-            />
-            
-            <!-- Información sobre el calendario -->
-            <div class="mt-3">
-              <div class="alert alert-info" role="alert">
-                <p class="mb-0">
-                  Haz clic en "Configurar" para ajustar tus días laborales y horas por día. 
-                  Haz clic en cualquier día para establecer tus horas disponibles.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Preferencias -->
-         <div v-if="user.preferencias && user && user.rol !== 'admin'" class="card mb-4">
-          <div class="card-header bg-info text-white">
-            <h4 class="mb-0">
-              <i class="bi bi-heart me-2"></i>
-              Preferencias de Trabajo
-            </h4>
-          </div>
-          <div class="card-body">
-            <p class="text-muted">{{ user.preferencias }}</p>
-          </div>
-        </div>
-
-         <!-- Estadísticas -->
-         <div class="card mb-4">
-           <div class="card-header bg-primary text-white">
-             <h4 class="mb-0">
-               <i class="bi bi-graph-up me-2"></i>
-               Estadísticas
-             </h4>
-           </div>
-           <div class="card-body">
-             <!-- Estadísticas para Usuarios Normales -->
-             <div v-if="user && user.rol !== 'admin'" class="row text-center">
-               <div class="col-md-4 mb-3">
-                 <h3 class="text-success">{{ user.habilidades ? user.habilidades.length : 0 }}</h3>
-                 <p class="text-muted mb-0">Habilidades</p>
-               </div>
-               <div class="col-md-4 mb-3">
-                 <h3 class="text-warning">${{ user.costoPorHora || 'N/A' }}</h3>
-                 <p class="text-muted mb-0">Costo/Hora</p>
-               </div>
-               <div class="col-md-4 mb-3">
-                 <h3 class="text-info">
-                   {{ formatCalificacionPromedio(user.puntuacionPromedioCalidad) }}
-                 </h3>
-                 <p class="text-muted mb-0">Calificación de calidad</p>
-                 <small class="text-muted" v-if="user.puntuacionPromedioCalidad?.tareasCalificadas">
-                   {{ user.puntuacionPromedioCalidad.tareasCalificadas }} tarea(s) calificada(s)
-                 </small>
-               </div>
-             </div>
-             <!-- Estadísticas para Administrador -->
-             <div v-else class="row text-center">
-               <div class="col-md-3 mb-3">
-                 <h3 class="text-success">{{ projectStats.totalProyectos || 0 }}</h3>
-                 <p class="text-muted mb-0">Total Proyectos</p>
-               </div>
-               <div class="col-md-3 mb-3">
-                 <h3 class="text-info">{{ projectStats.proyectosActivos || 0 }}</h3>
-                 <p class="text-muted mb-0">Proyectos Activos</p>
-               </div>
-               <div class="col-md-3 mb-3">
-                 <h3 class="text-warning">{{ projectStats.proyectosPendientes || 0 }}</h3>
-                 <p class="text-muted mb-0">Pendientes de Entrega</p>
-               </div>
-               <div class="col-md-3 mb-3">
-                 <h3 class="text-danger">{{ projectStats.proyectosFinalizados || 0 }}</h3>
-                 <p class="text-muted mb-0">Proyectos Finalizados</p>
-               </div>
-             </div>
-           </div>
-         </div>
-      </div>
-
-       <!-- Sidebar -->
-      <div class="col-md-4">
-        <!-- Estado de la Cuenta -->
-        <div v-if="user && user.rol !== 'admin'" class="card mb-4">
-          <div class="card-header bg-warning text-dark">
-            <h5 class="mb-0">
-              <i class="bi bi-info-circle me-2"></i>
-              Estado de la Cuenta
-            </h5>
-          </div>
-          <div class="card-body">
-            <div class="text-center">
-              <div class="mb-3">
-                <div class="status-indicator" :class="getStatusClass(user.approved)">
-                  <i :class="getStatusIcon(user.approved)"></i>
-                </div>
-                <h6 class="mt-2">{{ getStatusText(user.approved) }}</h6>
-                <p class="text-muted small">{{ getStatusDescription(user.approved) }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Estado de Administrador -->
-        <div v-else class="card mb-4">
-          <div class="card-header bg-success text-white">
-            <h5 class="mb-0">
-              <i class="bi bi-shield-check me-2"></i>
-              Estado de Administrador
-            </h5>
-          </div>
-          <div class="card-body">
-            <div class="text-center">
-              <div class="mb-3">
-                <div class="status-indicator status-admin">
-                  <i class="bi bi-shield-check"></i>
-                </div>
-                <h6 class="mt-2">Cuenta de Administrador</h6>
-                <p class="text-muted small">Tienes acceso completo al sistema</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Acciones Rápidas -->
-        <div class="card">
-          <div class="card-header bg-secondary text-white">
-            <h5 class="mb-0">
-              <i class="bi bi-lightning me-2"></i>
-              Acciones Rápidas
-            </h5>
-          </div>
-          <div class="card-body">
-            <div class="d-grid gap-2">
-              <button 
-                class="btn btn-outline-primary btn-sm" 
-                @click="editProfile"
-                v-if="!user || (user.rol && user.rol.toLowerCase() !== 'admin')"
-              >
-                <i class="bi bi-pencil me-1"></i>Editar Perfil
-              </button>
-              <button class="btn btn-outline-success btn-sm" @click="goToProjects">
-                <i class="bi bi-folder me-1"></i>Ver Mis Proyectos
-              </button>
-              <button class="btn btn-outline-info btn-sm" @click="goToTasks">
-                <i class="bi bi-list-task me-1"></i>Ver Mis Tareas
-              </button>
-              <button 
-                class="btn btn-outline-warning btn-sm" 
-                @click="goToAssignmentSummary"
-                v-if="user && user.rol === 'admin'"
-              >
-                <i class="bi bi-clipboard-data me-1"></i>Resumen Asignación
-              </button>
-            </div>
-          </div>
+        <div class="profile-main">
+          <section class="profile-panel profile-section" aria-labelledby="my-shortcuts-title">
+            <div class="profile-section-heading"><span class="profile-icon blue"><i class="bi bi-grid" aria-hidden="true"></i></span><div><h2 id="my-shortcuts-title">Tu espacio de trabajo</h2><p>Accedé a tu información de un vistazo</p></div></div>
+            <div class="profile-shortcuts"><button type="button" @click="goToProjects"><span class="shortcut-icon green"><i class="bi bi-folder2-open" aria-hidden="true"></i></span><span><strong>{{ isDeveloper ? 'Mis proyectos' : 'Proyectos' }}</strong><small>Consultá el avance del equipo</small></span><i class="bi bi-chevron-right shortcut-arrow" aria-hidden="true"></i></button><button type="button" @click="goToTasks"><span class="shortcut-icon blue"><i class="bi bi-list-check" aria-hidden="true"></i></span><span><strong>{{ isDeveloper ? 'Mis tareas' : 'Tareas' }}</strong><small>Organizá las actividades</small></span><i class="bi bi-chevron-right shortcut-arrow" aria-hidden="true"></i></button><button v-if="!isDeveloper" type="button" @click="goToAssignmentSummary"><span class="shortcut-icon violet"><i class="bi bi-diagram-3" aria-hidden="true"></i></span><span><strong>Asignaciones</strong><small>Consultá el resumen</small></span><i class="bi bi-chevron-right shortcut-arrow" aria-hidden="true"></i></button></div>
+          </section>
+          <section v-if="isDeveloper" class="profile-panel profile-section profile-calendar" aria-labelledby="my-calendar-title">
+            <div class="profile-section-heading"><span class="profile-icon blue"><i class="bi bi-calendar3" aria-hidden="true"></i></span><div><h2 id="my-calendar-title">Calendario de disponibilidad</h2><p>Consultá y organizá las horas de cada día</p></div></div>
+            <div v-if="calendarLoading" class="profile-state" role="status"><div class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></div><p>Cargando calendario...</p></div>
+            <CalendarAvailability v-else ref="calendarAvailability" :user-calendar="userCalendar" :user-id="user._id" @update-availability="handleUpdateAvailability" @remove-availability="handleRemoveAvailability" @initialize-default-availability="handleInitializeDefaultAvailability" @update-work-days-config="handleUpdateWorkDaysConfig" @load-assigned-tasks="handleLoadAssignedTasks" @update-calendar-data="handleUpdateCalendarData" />
+            <p class="profile-calendar-hint"><i class="bi bi-info-circle" aria-hidden="true"></i>Seleccioná un día para ajustar sus horas, o usá Configurar para definir tu jornada.</p>
+          </section>
         </div>
       </div>
-    </div>
+    </template>
 
     <!-- Modal de Edición -->
     <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
@@ -532,6 +245,23 @@ export default {
       calendarLoading: false
     };
   },
+  computed: {
+    isDeveloper() { return this.user?.rol === 'user'; },
+    roleLabel() { return ({ user: 'Desarrollador', admin: 'Administrador', superadmin: 'Administrador general' })[this.user?.rol] || 'Integrante'; },
+    userInitials() {
+      return [this.user?.nombre, this.user?.apellido].filter(Boolean).map(name => name.trim()[0] || '').join('').slice(0, 2).toUpperCase() || 'U';
+    },
+    hourlyCost() {
+      const value = this.user?.costoPorHora;
+      return value == null || !Number.isFinite(Number(value)) ? 'Sin definir' : '$' + Number(value).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+    },
+    preferenceText() {
+      const value = this.user?.preferencias;
+      if (typeof value === 'string') return value.trim();
+      if (Array.isArray(value)) return value.filter(item => typeof item === 'string').join(' · ');
+      return [...(Array.isArray(value?.tipoTarea) ? value.tipoTarea : []), ...(Array.isArray(value?.tecnologias) ? value.tecnologias : [])].filter(item => typeof item === 'string').join(' · ');
+    }
+  },
   async mounted() {
     this.editModalInstance = new Modal(document.getElementById('editProfileModal'));
     this.initializeEditForm();
@@ -586,9 +316,9 @@ export default {
         
         this.projectStats = {
           totalProyectos: projects.length,
-          proyectosActivos: projects.filter(p => p.estado === 'activo').length,
-          proyectosPendientes: projects.filter(p => p.estado === 'pausado').length,
-          proyectosFinalizados: projects.filter(p => p.estado === 'finalizado').length
+          proyectosActivos: projects.filter(p => p.status === 'En Curso').length,
+          proyectosPendientes: projects.filter(p => p.status === 'Pendiente').length,
+          proyectosFinalizados: projects.filter(p => p.status === 'Finalizado').length
         };
         
         console.log('Estadísticas de proyectos cargadas:', this.projectStats);
@@ -598,14 +328,13 @@ export default {
       }
     },
     formatDate(dateString) {
-      if (!dateString) return 'N/A';
+      if (!dateString) return 'Sin fecha registrada';
       const date = new Date(dateString);
-      return date.toLocaleDateString('es-ES', {
+      if (Number.isNaN(date.getTime())) return 'Sin fecha registrada';
+      return date.toLocaleDateString('es-AR', {
         year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+        month: 'short',
+        day: 'numeric'
       });
     },
     getRoleClass(role) {
@@ -626,20 +355,6 @@ export default {
         5: 'Experto'
       };
       return niveles[nivel] || 'N/A';
-    },
-    getStatusClass(approved) {
-      return approved ? 'status-approved' : 'status-pending';
-    },
-    getStatusIcon(approved) {
-      return approved ? 'bi bi-check-circle-fill' : 'bi bi-clock-fill';
-    },
-    getStatusText(approved) {
-      return approved ? 'Cuenta Aprobada' : 'Pendiente de Aprobación';
-    },
-    getStatusDescription(approved) {
-      return approved 
-        ? 'Tu cuenta está activa y puedes acceder a todos los proyectos'
-        : 'Tu cuenta está siendo revisada por un administrador';
     },
     editProfile() {
       // Solo copiar los campos editables
@@ -878,85 +593,4 @@ export default {
 }
 </script>
 
-<style scoped>
-.user-avatar {
-  font-size: 3rem;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.card-header {
-  border-bottom: none;
-}
-
-.badge {
-  font-size: 0.9em;
-}
-
-.progress {
-  background-color: #e9ecef;
-}
-
-.progress-bar {
-  transition: width 0.6s ease;
-}
-
-.status-indicator {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto;
-  font-size: 2rem;
-}
-
-.status-approved {
-  background-color: #d4edda;
-  color: #155724;
-}
-
-.status-pending {
-  background-color: #fff3cd;
-  color: #856404;
-}
-
-.status-admin {
-  background-color: #d1ecf1;
-  color: #0c5460;
-}
-
-.skill-level-bar .progress {
-  margin-bottom: 0.5rem;
-}
-
-.text-decoration-none:hover {
-  text-decoration: underline !important;
-}
-
-.card {
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-  border: none;
-  border-radius: 8px;
-}
-
-.card-header {
-  border-radius: 8px 8px 0 0 !important;
-}
-
-.list-unstyled li {
-  padding: 0.5rem 0;
-  border-bottom: 1px solid #f8f9fa;
-}
-
-.list-unstyled li:last-child {
-  border-bottom: none;
-}
-
-code {
-  background-color: #f8f9fa;
-  padding: 0.2rem 0.4rem;
-  border-radius: 4px;
-  font-size: 0.85em;
-}
-</style>
+<style scoped src="../styles/my-profile.css"></style>

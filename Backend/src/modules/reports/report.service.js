@@ -7,6 +7,7 @@ import { createFinalProjectReport, findLatestSimulationByProject, findFinalRepor
 import PDFDocument from "pdfkit";
 import fs from "fs";
 import PerformanceFeedback from "../performanceFeedback/performanceFeedback.model.js";
+import FinalProjectReport from './report.model.js';
 
 function safeNumber(value) {
   const n = Number(value);
@@ -472,11 +473,11 @@ export async function getWeeklyTasksReport({ projectId, weekStart, weekEnd } = {
   };
 }
 
-export async function saveProjectFinalReport(projectId) {
+export async function saveProjectFinalReport(projectId, { refresh = false } = {}) {
   if (!projectId) throw new Error("projectId es requerido");
 
   const existingReport = await findFinalReportByProject(projectId);
-  if (existingReport) {
+  if (existingReport && !(refresh && existingReport.revisionTiempoPendiente)) {
     throw new Error("Ya existe un resumen global para este proyecto");
   }
 
@@ -770,6 +771,15 @@ export async function saveProjectFinalReport(projectId) {
     desarrolladores: developers,
   };
 
+  if (existingReport) {
+    // A newer correction must never be overwritten by a report being generated.
+    const updated = await FinalProjectReport.findOneAndUpdate(
+      { _id: existingReport._id, revisionTiempoPendiente: existingReport.revisionTiempoPendiente },
+      { $set: { ...payload, revisionTiempoPendiente: null } }, { new: true, runValidators: true }
+    ).lean();
+    if (!updated) throw new Error('El tiempo cambió mientras se generaba el reporte. Volvé a consultarlo.');
+    return updated;
+  }
   return await createFinalProjectReport(payload);
 }
 
@@ -779,6 +789,7 @@ export async function getFinalProjectReport(projectId) {
   const report = await findFinalReportByProject(projectId);
   if (!report) throw new Error("No se encontró resumen final para este proyecto");
 
+  if (report.revisionTiempoPendiente) return saveProjectFinalReport(projectId, { refresh: true });
   return report;
 }
 

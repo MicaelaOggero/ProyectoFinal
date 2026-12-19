@@ -14,7 +14,7 @@
             <i class="bi bi-plus-lg me-1"></i>
             Crear Nuevo Proyecto
           </button>
-          <button v-if="!currentUser" type="button" class="btn btn-outline-primary" @click="showLoginModal">
+          <button v-if="!loading && !currentUser" type="button" class="btn btn-outline-primary" @click="showLoginModal">
             Iniciar Sesión
           </button>
         </div>
@@ -335,7 +335,7 @@ export default {
       projects: [],
       editableProject: {},
       currentUser: null,
-      loading: false,
+      loading: true,
       alertMessage: '',
       alertClass: '',
       // Opciones para los selectores
@@ -408,10 +408,14 @@ export default {
     }
   },
   async mounted() {
-    this.modalInstance = new Modal(document.getElementById('projectModal'));
-    await this.checkUserSession();
-    if (this.currentUser) {
-      this.loadProjects();
+    try {
+      this.modalInstance = new Modal(document.getElementById('projectModal'));
+      await this.checkUserSession();
+      if (this.currentUser) {
+        await this.loadProjects();
+      }
+    } finally {
+      this.loading = false;
     }
   },
   methods: {

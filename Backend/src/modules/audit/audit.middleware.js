@@ -9,7 +9,7 @@ export function auditarCambios(req, res, next) {
   const resource = /^\/api\/(project|task|assignment|user)(?:\/|$)/.exec(path);
   if (!resource || !methods[req.method] || /\/(?:preview|task-description-ai)(?:\/|$)/.test(path)) return next();
   res.on('finish', () => {
-    if (res.statusCode < 200 || res.statusCode >= 300 || !req.user?._id) return;
+    if (res.statusCode < 200 || res.statusCode >= 300 || !req.user?._id || req.auditRegistrada) return;
     const campos = req.body && !Array.isArray(req.body) ? Object.keys(req.body).filter(key => camposPermitidos.has(key)) : [];
     AuditEvent.create({
       empresa: req.user.empresa ?? null, usuario: req.user._id,

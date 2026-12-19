@@ -6,6 +6,14 @@ const API_URL = process.env.VUE_APP_API_URL || 'http://localhost:8080/api';
 axios.defaults.withCredentials = true;
 
 class TaskService {
+  async getWorkSessions(taskId) {
+    return (await axios.get(`${API_URL}/task/${taskId}/sesiones`)).data;
+  }
+
+  async correctWorkSession(taskId, sessionId, data) {
+    return (await axios.patch(`${API_URL}/task/${taskId}/sesiones/${sessionId}`, data)).data;
+  }
+
   // Obtener tareas por proyecto
   async getTasksByProject(projectId) {
     try {
@@ -144,4 +152,4 @@ class TaskService {
   }
 }
 
-export default new TaskService(); 
+export default new TaskService();

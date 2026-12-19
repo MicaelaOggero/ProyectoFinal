@@ -44,6 +44,7 @@ const taskSummarySchema = new mongoose.Schema({
 }, { _id: false });
 
 const finalProjectReportSchema = new mongoose.Schema({
+  revisionTiempoPendiente: { type: String, default: null },
   proyecto: { type: mongoose.Schema.Types.ObjectId, ref: "Project", required: true },
   nombreProyecto: { type: String, default: "" },
   descripcionProyecto: { type: String, default: "" },

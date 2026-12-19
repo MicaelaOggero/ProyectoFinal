@@ -16,12 +16,28 @@ import { authorizeCurrentProject, authorizeCurrentTask, authorizeCompanyRecords 
 import { addTask } from "./task.service.js";
 import Task from './task.model.js';
 import Project from '../projects/project.model.js';
+import { listWorkSessions, correctWorkSession } from './timeCorrection.service.js';
 import {
   listarTareasPendientesDeCalificar,
   calificarTareaParaPreferencias
 } from "../taskPreference/taskPreference.controller.js";
 
 const router = express.Router();
+
+router.get('/:taskId/sesiones', auth, authorizeCurrentTask(), async (req, res) => {
+  try { res.json(await listWorkSessions(req.params.taskId, req.user)); }
+  catch (error) { res.status(error.status || 500).json({ error: error.status ? error.message : 'No se pudieron cargar las sesiones.' }); }
+});
+router.patch('/:taskId/sesiones/:sessionId', auth, authorizeCurrentTask(), async (req, res) => {
+  try {
+    const result = await correctWorkSession(req.params.taskId, req.params.sessionId, req.body, req.user);
+    req.auditRegistrada = true;
+    res.json(result);
+  } catch (error) {
+    console.error('Corrección de tiempo:', error.message);
+    res.status(error.status || 500).json({ error: error.status ? error.message : 'No se pudo guardar la corrección. No se aplicaron cambios.' });
+  }
+});
 
 // Preferencias de habilidades del desarrollador
 router.get("/mis-tareas/pendientes-calificacion", auth, listarTareasPendientesDeCalificar);
