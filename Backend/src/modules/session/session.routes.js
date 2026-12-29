@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { auth, authToken } from "../../middlewares/auth.js";
+import { requireCompleteProfile } from "../../middlewares/profileComplete.js";
 import * as sessionController from "./session.controller.js";
 
 const router = Router();
@@ -36,4 +37,4 @@ router.post("/password-reset/request", sessionController.requestPasswordReset);
 router.post("/password-reset/confirm", sessionController.confirmPasswordReset);
 
 // Dashboard (info del usuario logueado)
-router.get("/dashboard", auth, sessionController.dashboardController);
+router.get("/dashboard", auth, requireCompleteProfile, sessionController.dashboardController);

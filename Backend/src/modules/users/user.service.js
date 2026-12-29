@@ -8,6 +8,7 @@ import Company from '../companies/company.model.js';
 import PerformanceFeedback from "../performanceFeedback/performanceFeedback.model.js";
 import { tieneDisponibilidad } from "../../utils/asignacionBasica/filtroDisponibilidad.js";
 import { analizarDisponibilidad } from "../../utils/asignacionBasica/planificarDisponibilidad.js";
+import { getProfileCompletion } from '../../utils/profileCompletion.js';
 
 // Obtener todos los usuarios (si es admin devuelve los 'user', si es user devuelve lista vacía)
 export const getUsers = async (rol, userId) => {
@@ -29,10 +30,17 @@ export const getUserById = async (id) => {
 };
 
 // Actualizar un usuario
-export const updateUser = async (id, data) => {
+export const updateUser = async (id, data, options = {}) => {
   const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'costoPorHora', 'preferencias', 'calendario'];
   const safeData = Object.fromEntries(allowed.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
-  return await userDao.updateUser(id, safeData);
+  const updated = await userDao.updateUser(id, safeData, options);
+  if (!updated) return null;
+  if (updated.rol !== 'user') return updated;
+  const completion = getProfileCompletion(updated);
+  return await userDao.updateUser(id, {
+    perfilCompleto: completion.perfilCompleto,
+    ...(completion.perfilCompleto ? { primerInicioSesion: false } : {})
+  }, options);
 };
 
 // Eliminar un usuario
@@ -218,6 +226,11 @@ export const editarCalendarioService = async (userId, cambios) => {
     }
   }
 
+  if (dev.rol === 'user') {
+    const completion = getProfileCompletion(dev);
+    dev.perfilCompleto = completion.perfilCompleto;
+    if (completion.perfilCompleto) dev.primerInicioSesion = false;
+  }
   await userDao.saveUser(dev);
   return dev;
 };

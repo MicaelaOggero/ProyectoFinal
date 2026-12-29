@@ -137,7 +137,8 @@ export default {
     const profileCheck = await AuthService.checkProfileCompletion();
     
     if (!profileCheck.isComplete) {
-      this.needsProfileCompletion = true;
+      this.$router.replace('/mi-perfil');
+      return;
     } else if (user.rol === 'user' && !user.approved) {
       this.pendingApproval = true;
     } else {

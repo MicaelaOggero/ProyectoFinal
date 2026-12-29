@@ -1487,7 +1487,6 @@
               <div class="row">
                 <div class="col-md-6">
                   <p><strong>Experiencia:</strong> {{ selectedNewDeveloper.aniosExperiencia }} años</p>
-                  <p><strong>Horas Semanales:</strong> {{ selectedNewDeveloper.horasSemanalMaxima }}h</p>
                 </div>
                 <div class="col-md-6">
                   <p><strong>Habilidades:</strong></p>

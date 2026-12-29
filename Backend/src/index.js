@@ -24,6 +24,8 @@ import { iniciarRecordatoriosDeTareas } from './modules/notifications/deadlineRe
 import auditRouter from './modules/audit/audit.routes.js'
 import { auditarCambios } from './modules/audit/audit.middleware.js'
 import exportRouter from './modules/exports/export.routes.js'
+import { auth } from './middlewares/auth.js'
+import { requireCompleteProfile } from './middlewares/profileComplete.js'
 
 dotenv.config()
 const app=express()
@@ -78,19 +80,19 @@ app.use(auditarCambios)
 
 
 app.use('/api/session', sessionRouter)
-app.use('/api/project', projectRouter)
+app.use('/api/project', auth, requireCompleteProfile, projectRouter)
 app.use('/api/user', userRouter)
-app.use('/api/skill', skillRouter)
-app.use('/api/task', taskRouter)
-app.use('/api/assignment', assignmentRouter)
-app.use('/api/feedback', feedbackRouter)
-app.use('/api/simulation-assignment', simulationAssignmentRouter)
-app.use('/api/notification', notificationRouter)
-app.use('/api/report', reportRouter)
-app.use('/api/import', importRouter)
+app.use('/api/skill', auth, requireCompleteProfile, skillRouter)
+app.use('/api/task', auth, requireCompleteProfile, taskRouter)
+app.use('/api/assignment', auth, requireCompleteProfile, assignmentRouter)
+app.use('/api/feedback', auth, requireCompleteProfile, feedbackRouter)
+app.use('/api/simulation-assignment', auth, requireCompleteProfile, simulationAssignmentRouter)
+app.use('/api/notification', auth, requireCompleteProfile, notificationRouter)
+app.use('/api/report', auth, requireCompleteProfile, reportRouter)
+app.use('/api/import', auth, requireCompleteProfile, importRouter)
 app.use('/api/company', companyRouter)
-app.use('/api/audit', auditRouter)
-app.use('/api/export', exportRouter)
+app.use('/api/audit', auth, requireCompleteProfile, auditRouter)
+app.use('/api/export', auth, requireCompleteProfile, exportRouter)
 
 // Conectar a la base de datos
 conectarDB()

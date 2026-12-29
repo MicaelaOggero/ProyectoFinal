@@ -72,6 +72,14 @@
                   </h6>
                 </div>
                 <div class="col-md-6 mb-3">
+                  <label for="editNombre" class="form-label">Nombre *</label>
+                  <input type="text" class="form-control" id="editNombre" v-model="editForm.nombre" required>
+                </div>
+                <div class="col-md-6 mb-3">
+                  <label for="editApellido" class="form-label">Apellido *</label>
+                  <input type="text" class="form-control" id="editApellido" v-model="editForm.apellido" required>
+                </div>
+                <div class="col-md-6 mb-3">
                   <label for="editDni" class="form-label">DNI *</label>
                   <input 
                     type="text" 
@@ -96,26 +104,17 @@
                   >
                 </div>
                 <div class="col-md-6 mb-3">
-                  <label for="editHorasSemanalMaxima" class="form-label">Horas Semanales Máximas</label>
-                  <input 
-                    type="number" 
-                    class="form-control" 
-                    id="editHorasSemanalMaxima" 
-                    v-model="editForm.horasSemanalMaxima"
-                    min="1"
-                    max="168"
-                  >
-                </div>
-                <div class="col-md-6 mb-3">
                   <label for="editCostoPorHora" class="form-label">Costo por Hora ($)</label>
                   <input 
                     type="number" 
                     class="form-control" 
                     id="editCostoPorHora" 
                     v-model="editForm.costoPorHora"
+                    disabled
                     min="0"
                     step="0.01"
                   >
+                  <div class="form-text">Este valor lo define un administrador.</div>
                 </div>
               </div>
 
@@ -225,9 +224,10 @@ export default {
       error: null,
       editModalInstance: null,
       editForm: {
+        nombre: '',
+        apellido: '',
         dni: '',
         aniosExperiencia: null,
-        horasSemanalMaxima: null,
         costoPorHora: null,
         habilidades: [],
         preferencias: []
@@ -270,9 +270,10 @@ export default {
   methods: {
     initializeEditForm() {
       this.editForm = {
+        nombre: '',
+        apellido: '',
         dni: '',
         aniosExperiencia: 0,
-        horasSemanalMaxima: 40,
         costoPorHora: 0,
         habilidades: [{ nombre: '', nivel: '' }],
         preferencias: []
@@ -359,9 +360,10 @@ export default {
     editProfile() {
       // Solo copiar los campos editables
       this.editForm = {
+        nombre: this.user.nombre || '',
+        apellido: this.user.apellido || '',
         dni: this.user.dni || '',
         aniosExperiencia: this.user.aniosExperiencia || 0,
-        horasSemanalMaxima: this.user.horasSemanalMaxima || 40,
         costoPorHora: this.user.costoPorHora || 0,
         habilidades: this.user.habilidades ? [...this.user.habilidades] : [{ nombre: '', nivel: '' }],
         preferencias: this.user.preferencias || []
@@ -401,6 +403,10 @@ export default {
 
       try {
         // Validar campos requeridos
+        if (!this.editForm.nombre.trim() || !this.editForm.apellido.trim()) {
+          throw new Error('El nombre y el apellido son obligatorios');
+        }
+
         if (!this.editForm.dni) {
           throw new Error('El DNI es obligatorio');
         }

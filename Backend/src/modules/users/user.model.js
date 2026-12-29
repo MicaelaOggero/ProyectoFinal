@@ -93,6 +93,14 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: function () { return !this.googleId; }
   },
+  perfilCompleto: {
+    type: Boolean,
+    default: false
+  },
+  primerInicioSesion: {
+    type: Boolean,
+    default: true
+  },
   calendario: {
     type: [calendarioSchema], // array de días con disponibilidad
     default: [],

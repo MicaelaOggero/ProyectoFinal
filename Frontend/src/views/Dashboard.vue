@@ -49,14 +49,6 @@
           <div class="stat-content">
             <h4>{{ formattedHoursWorked }}</h4>
             <p>Horas Trabajadas</p>
-            <small class="text-muted">{{ totalHoursAvailable }}h disponibles</small>
-            <div v-if="totalHoursAvailable > 0" class="progress mt-2" style="height: 4px;">
-              <div 
-                class="progress-bar bg-primary" 
-                :style="{ width: getHoursPercentage() + '%' }"
-                :title="'Progreso: ' + getHoursPercentage() + '%'"
-              ></div>
-            </div>
           </div>
         </div>
         <div class="stat-card">
@@ -279,14 +271,12 @@ export default {
       totalHours: 0,
       completedTasks: 0,
       activeProjects: 0,
-      totalHoursAvailable: 0, // Horas disponibles (capacidad semanal)
       totalHoursWorked: 0,    // Horas realmente trabajadas
       
       // User data
       myProjects: [],
       myTasks: [],
       completedTasksCount: 0,
-      myAvailability: 0,
       
       // Calendar data
       userCalendar: [],
@@ -431,7 +421,6 @@ export default {
         this.userCount = users.filter(u => u.rol === 'user').length;
 
         // Calcular horas totales disponibles (capacidad semanal de todos los usuarios)
-        this.totalHoursAvailable = users.reduce((total, user) => total + (user.horasSemanalMaxima || 0), 0);
 
         // Cargar estadísticas reales de tareas y horas
         await this.loadRealStats();
@@ -455,7 +444,6 @@ export default {
         console.log('🔍 Dashboard - Estadísticas reales cargadas:', {
           tareasCompletadas: this.completedTasks,
           horasTrabajadas: this.totalHoursWorked,
-          horasDisponibles: this.totalHoursAvailable,
           stats
         });
       } catch (error) {
@@ -501,7 +489,6 @@ export default {
         this.myProjects = Array.from(uniqueProjects.values());
 
         // Disponibilidad del usuario
-        this.myAvailability = this.currentUser.horasSemanalMaxima || 0;
 
         // Cargar calendario del usuario
         await this.loadUserCalendar();
@@ -655,10 +642,6 @@ export default {
       };
       return priorityMap[priority] || priority;
     },
-    getHoursPercentage() {
-      if (this.totalHoursAvailable === 0) return 0;
-      return Math.min(100, Math.round((this.totalHoursWorked / this.totalHoursAvailable) * 100));
-    }
   }
 }
 </script>

@@ -11,8 +11,8 @@ export const findUserById = async (id) => {
 };
 
 // Actualizar usuario
-export const updateUser = async (id, data) => {
-  return await User.findByIdAndUpdate(id, data, { new: true, runValidators: true }).select('-password');
+export const updateUser = async (id, data, { allowIncomplete = false } = {}) => {
+  return await User.findByIdAndUpdate(id, data, { new: true, runValidators: !allowIncomplete }).select('-password');
 };
 
 // Eliminar usuario

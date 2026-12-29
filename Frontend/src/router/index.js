@@ -116,6 +116,7 @@ router.beforeEach(async (to, from, next) => {
   try {
     const user = await AuthService.getCurrentUser();
     if (user) {
+      if (user.rol === 'user' && !user.perfilCompleto && to.path !== '/mi-perfil') return next('/mi-perfil');
       if (to.meta.requiresSuperadmin && user.rol !== 'superadmin') return next('/dashboard');
       if (user.rol === 'superadmin' && !to.meta.requiresSuperadmin) return next('/empresas');
       if (requiresAdmin && !AuthService.isAdmin(user)) {
@@ -132,6 +133,7 @@ router.beforeEach(async (to, from, next) => {
     const g = await AuthService.getCurrentUserGoogle();
     const googleUser = g?.user || g;
     if (googleUser) {
+      if (googleUser.rol === 'user' && !googleUser.perfilCompleto && to.path !== '/mi-perfil') return next('/mi-perfil');
       if (to.meta.requiresSuperadmin && googleUser.rol !== 'superadmin') return next('/dashboard');
       if (googleUser.rol === 'superadmin' && !to.meta.requiresSuperadmin) return next('/empresas');
       if (requiresAdmin && !AuthService.isAdmin(googleUser)) {

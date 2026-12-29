@@ -27,10 +27,22 @@ passport.use(new GoogleStrategy(
 },
 async (accessToken, refreshToken, profile, done) => {
   try {
+    const emailEntry = profile.emails?.find(email => email.value)?.value;
+    const email = emailEntry?.trim().toLowerCase();
+    if (!email || profile.emails?.some(item => item.value === emailEntry && item.verified === false)) {
+      return done(null, false, { code: 'GOOGLE_EMAIL_UNVERIFIED' });
+    }
+
     let user = await User.findOne({ googleId: profile.id });
     if (!user) {
       // Las nuevas cuentas se incorporan mediante una invitación de empresa.
-      return done(null, false);
+      user = await User.findOne({ email });
+      if (!user) return done(null, false, { code: 'GOOGLE_INVITATION_REQUIRED' });
+      if (user.googleId && user.googleId !== profile.id) {
+        return done(null, false, { code: 'GOOGLE_ACCOUNT_MISMATCH' });
+      }
+      user.googleId = profile.id;
+      await user.save();
     }
     return done(null, user);
   } catch (error) {

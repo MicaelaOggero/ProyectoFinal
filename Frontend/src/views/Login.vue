@@ -283,6 +283,14 @@ export default {
     }
   },
   mounted() {
+    const googleErrorMessages = {
+      GOOGLE_INVITATION_REQUIRED: 'No encontramos una cuenta asociada a este correo. Necesitás aceptar una invitación de una empresa antes de ingresar.',
+      GOOGLE_EMAIL_UNVERIFIED: 'No pudimos verificar el correo de tu cuenta de Google.',
+      GOOGLE_ACCOUNT_MISMATCH: 'Este correo ya está vinculado a otra cuenta de Google.',
+      GOOGLE_LOGIN_FAILED: 'No se pudo iniciar sesión con Google.'
+    };
+    const googleError = this.$route.query?.error;
+    if (googleError) this.error = googleErrorMessages[googleError] || 'No se pudo iniciar sesión con Google.';
     this.loadSkills();
   },
   methods: {
@@ -334,7 +342,13 @@ export default {
       try {
         await AuthService.login(this.loginData.email, this.loginData.password);
         const user = await AuthService.getCurrentUser();
-        this.$router.push(user?.rol === 'superadmin' ? '/empresas' : '/dashboard');
+        if (user?.rol === 'superadmin') {
+          this.$router.push('/empresas');
+        } else if (user?.rol === 'user' && !user.perfilCompleto) {
+          this.$router.push('/mi-perfil');
+        } else {
+          this.$router.push('/dashboard');
+        }
       } catch (error) {
         this.error = error.response?.data?.error || 'Error al iniciar sesión. Verifica tus credenciales.';
       } finally {

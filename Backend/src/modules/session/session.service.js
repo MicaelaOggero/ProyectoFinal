@@ -5,6 +5,8 @@ import { findByAdmin } from "../projects/project.dao.js";
 import passport from "passport";
 import jwt from "jsonwebtoken";
 import { sendEmail, isMailConfigured } from '../../utils/mailer.js';
+import User from '../users/user.model.js';
+import { getProfileCompletion } from '../../utils/profileCompletion.js';
 
 // Registrar un nuevo usuario
 export const registerUser = async (data, { empresa = null } = {}) => {
@@ -30,6 +32,16 @@ export const loginUser = async (email, password) => {
 
   const validPassword = await isValidPassword(user, password);
   if (!validPassword) throw { status: 403, message: "Contraseña incorrecta" };
+
+  if (user.rol === 'user') {
+    const completion = getProfileCompletion(user);
+    await User.updateOne({ _id: user._id }, {
+      $set: {
+        perfilCompleto: completion.perfilCompleto,
+        primerInicioSesion: false
+      }
+    });
+  }
 
   const token = generateToken(user);
   return { user, token };
@@ -126,15 +138,31 @@ export const getProfile = async (userId) => {
   const user = await sessionDao.findById(userId, "-password -fechaCreacion");
   if (!user) throw { status: 404, message: "Usuario no encontrado" };
 
-  return user;
+  const completion = getProfileCompletion(user);
+  if (user.rol === 'user') {
+    await User.updateOne({ _id: userId }, {
+      $set: {
+        perfilCompleto: completion.perfilCompleto,
+        primerInicioSesion: false
+      }
+    });
+  }
+  return { ...user, perfilCompleto: user.rol === 'user' ? completion.perfilCompleto : user.perfilCompleto };
 };
 
 // Actualizar perfil de usuario
 export const updateMe = async (userId, data) => {
   if (!userId) throw { status: 401, message: "No autorizado" };
-  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'costoPorHora', 'preferencias'];
+  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'preferencias'];
   const safeData = Object.fromEntries(allowed.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
-  return await sessionDao.updateUser(userId, safeData);
+  const current = await sessionDao.findById(userId);
+  if (!current) throw { status: 404, message: 'Usuario no encontrado' };
+  const updated = await sessionDao.updateUser(userId, safeData);
+  const completion = getProfileCompletion(updated);
+  return await sessionDao.updateUser(userId, {
+    perfilCompleto: current.rol === 'user' ? completion.perfilCompleto : current.perfilCompleto,
+    ...(current.rol === 'user' && completion.perfilCompleto ? { primerInicioSesion: false } : {})
+  });
 };
 
 // Obtener datos del dashboard según el rol
@@ -166,9 +194,14 @@ export async function getDashboardData(user) {
 export const googleAuth = () => passport.authenticate("google", { scope: ["profile", "email"] });
 
 export const googleCallback = (req, res, next) => {
-  passport.authenticate("google", { failureRedirect: "/login" }, (err, user) => {
+  passport.authenticate("google", {}, (err, user, info) => {
     if (err) return next(err);
-    if (!user) return res.redirect("/login");
+    if (!user) {
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:8081';
+      const loginUrl = new URL('/login', frontendUrl);
+      loginUrl.searchParams.set('error', info?.code || 'GOOGLE_LOGIN_FAILED');
+      return res.redirect(loginUrl.toString());
+    }
 
     // generamos token
     const accessToken = generateToken(user);

@@ -466,13 +466,13 @@ export default {
       let isValid = true;
 
       // Validar nombre (solo letras y espacios)
-      if (!this.editablePerson.name || this.editablePerson.name.trim() === '') {
+      if (!this.isEditMode && (!this.editablePerson.name || this.editablePerson.name.trim() === '')) {
         this.validationErrors.name = 'El nombre es requerido';
         isValid = false;
-      } else if (!/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(this.editablePerson.name.trim())) {
+      } else if (this.editablePerson.name && !/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/.test(this.editablePerson.name.trim())) {
         this.validationErrors.name = 'El nombre solo debe contener letras y espacios';
         isValid = false;
-      } else if (this.editablePerson.name.trim().length < 2) {
+      } else if (this.editablePerson.name && this.editablePerson.name.trim().length < 2) {
         this.validationErrors.name = 'El nombre debe tener al menos 2 caracteres';
         isValid = false;
       }
@@ -513,15 +513,21 @@ export default {
     }
 
       // Validar costo por hora
-      if (!this.editablePerson.costPerHour || this.editablePerson.costPerHour <= 0) {
+      if (!this.isEditMode && (!this.editablePerson.costPerHour || this.editablePerson.costPerHour <= 0)) {
         this.validationErrors.costPerHour = 'El costo por hora es requerido y debe ser mayor a 0';
+        isValid = false;
+      } else if (this.editablePerson.costPerHour && this.editablePerson.costPerHour < 0) {
+        this.validationErrors.costPerHour = 'El costo por hora no puede ser negativo';
         isValid = false;
       }
 
           // Validar habilidades - OPCIONAL para usuarios de Google
     if (this.editablePerson.skills && this.editablePerson.skills.length > 0) {
-      for (let i = 0; i < this.editablePerson.skills.length; i++) {
-        const skill = this.editablePerson.skills[i];
+      const skillsToValidate = this.isEditMode
+        ? this.editablePerson.skills.filter(skill => skill.name || skill.level)
+        : this.editablePerson.skills;
+      for (let i = 0; i < skillsToValidate.length; i++) {
+        const skill = skillsToValidate[i];
         if (!skill.name || skill.name.trim() === '') {
           this.validationErrors[`skill_${i}_name`] = 'Debe seleccionar una habilidad';
           isValid = false;
@@ -687,7 +693,7 @@ export default {
       if (!this.isUserAdmin) return;
       this.isEditMode = false;
       this.editablePerson = {
-        name: '', dni: '', email: '', password: '', role: 'Desarrollador', availability: 40, costPerHour: 20,
+        name: '', dni: '', email: '', password: '', role: 'Desarrollador', costPerHour: 20,
         skills: [{ name: '', level: '1' }]
       };
       this.clearValidationErrors();
@@ -704,7 +710,6 @@ export default {
         name: person.nombre || '',
         dni: person.dni || '',
         role: person.rol || 'Desarrollador',
-        availability: person.horasSemanalMaxima || 40,
         costPerHour: person.costoPorHora || 0,
         yearsExperience: person.aniosExperiencia || 0,
         skills: (person.habilidades && person.habilidades.length > 0) 
@@ -782,7 +787,6 @@ export default {
         
         // Campos numéricos con valores por defecto
         userData.aniosExperiencia = parseInt(this.editablePerson.yearsExperience) || 0;
-        userData.horasSemanalMaxima = parseInt(this.editablePerson.availability) || 40;
         userData.costoPorHora = parseFloat(this.editablePerson.costPerHour) || 0;
         
         console.log('🔍 DNI antes de enviar:', this.editablePerson.dni);
@@ -819,7 +823,6 @@ export default {
           password: this.editablePerson.password,
           dni: this.editablePerson.dni || null,
           aniosExperiencia: parseInt(this.editablePerson.yearsExperience) || 0,
-          horasSemanalMaxima: parseInt(this.editablePerson.availability) || 40,
           costoPorHora: parseFloat(this.editablePerson.costPerHour) || 0,
           habilidades: this.editablePerson.skills && this.editablePerson.skills.length > 0 
             ? this.editablePerson.skills.map(skill => ({

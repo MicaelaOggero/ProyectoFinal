@@ -132,17 +132,6 @@
                     max="50"
                   >
                 </div>
-                <div class="col-md-6 mb-3">
-                  <label for="horasSemanalMaxima" class="form-label">Horas Semanales Máximas</label>
-                  <input 
-                    type="number" 
-                    class="form-control" 
-                    id="horasSemanalMaxima" 
-                    v-model="userData.horasSemanalMaxima" 
-                    min="0"
-                    max="168"
-                  >
-                </div>
               </div>
 
               <div class="mb-3">
@@ -200,7 +189,6 @@ export default {
         rol: '',
         habilidades: [],
         aniosExperiencia: 0,
-        horasSemanalMaxima: 0,
         preferencias: [],
         costoPorHora: 0,
         email: '',
@@ -234,7 +222,6 @@ export default {
         rol: '',
         habilidades: [],
         aniosExperiencia: 0,
-        horasSemanalMaxima: 0,
         preferencias: [],
         costoPorHora: 0,
         email: '',

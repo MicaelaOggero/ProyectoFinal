@@ -146,17 +146,6 @@
                   >
                 </div>
                 <div class="col-md-6 mb-3">
-                  <label for="editHorasSemanalMaxima" class="form-label">Horas Semanales Máximas</label>
-                  <input 
-                    type="number" 
-                    class="form-control" 
-                    id="editHorasSemanalMaxima" 
-                    v-model="editForm.horasSemanalMaxima"
-                    min="1"
-                    max="168"
-                  >
-                </div>
-                <div class="col-md-6 mb-3">
                   <label for="editCostoPorHora" class="form-label">Costo por Hora ($)</label>
                   <input 
                     type="number" 
@@ -280,7 +269,6 @@ export default {
       editForm: {
         dni: '',
         aniosExperiencia: null,
-        horasSemanalMaxima: null,
         costoPorHora: null,
         habilidades: [],
         preferencias: []
@@ -402,7 +390,6 @@ export default {
       this.editForm = {
         dni: this.user.dni || '',
         aniosExperiencia: this.user.aniosExperiencia || null,
-        horasSemanalMaxima: this.user.horasSemanalMaxima || null,
         costoPorHora: this.user.costoPorHora || null,
         habilidades: this.user.habilidades ? [...this.user.habilidades] : [{ nombre: '', nivel: '' }],
         preferencias: this.user.preferencias || []
@@ -444,22 +431,14 @@ export default {
       this.editMessage = '';
       
       try {
-        // Validar que al menos una habilidad tenga nombre y nivel
         const validSkills = this.editForm.habilidades.filter(skill => 
           skill.nombre.trim() && skill.nivel
         );
-        
-        if (validSkills.length === 0) {
-          this.editMessage = 'Debes agregar al menos una habilidad técnica.';
-          this.editMessageClass = 'alert-danger';
-          return;
-        }
         
         // Preparar datos para enviar al backend
         const userData = {
           dni: this.editForm.dni,
           aniosExperiencia: this.editForm.aniosExperiencia,
-          horasSemanalMaxima: this.editForm.horasSemanalMaxima,
           costoPorHora: this.editForm.costoPorHora,
           habilidades: validSkills,
           preferencias: this.editForm.preferencias

@@ -87,7 +87,6 @@ class AuthService {
         dni: profileData.dni,
         rol: profileData.rol || 'user',
         aniosExperiencia: profileData.aniosExperiencia || 0,
-        horasSemanalMaxima: profileData.horasSemanalMaxima || 40,
         costoPorHora: profileData.costoPorHora || 0,
         preferencias: profileData.preferencias || [],
         habilidades: profileData.habilidades || []
@@ -182,12 +181,11 @@ async getCurrentUserGoogle() {
     if (response.data.status === 'ok') {
       const user = response.data.payload;
 
-      const isComplete = user.dni && 
-                         user.habilidades && 
-                         user.habilidades.length > 0;
+      const isComplete = user.rol !== 'user' || user.perfilCompleto === true;
 
       console.log('Verificación de perfil:', { 
-        dni: !!user.dni, 
+        perfilCompleto: user.perfilCompleto,
+        dni: !!user.dni,
         habilidades: user.habilidades?.length > 0,
         isComplete 
       });

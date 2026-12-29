@@ -29,7 +29,9 @@ export const getUserById = async (req, res) => {
 export const updateUser = async (req, res) => {
   try {
     const anterior = await User.findById(req.params.id).select('nombre apellido habilidades').lean();
-    const usuario = await userService.updateUser(req.params.id, req.body);
+    const usuario = await userService.updateUser(req.params.id, req.body, {
+      allowIncomplete: req.user.rol === 'admin'
+    });
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
     req.auditCambios = auditChanges(anterior, usuario, req.body);
     res.json({ message: "Usuario actualizado", usuario });
