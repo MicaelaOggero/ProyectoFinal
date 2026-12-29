@@ -185,7 +185,7 @@ export function authorizeCompanyRecords(getRecords, { requireTask = false } = {}
         }
         const projectFilter = { _id: record.proyecto, empresa: actor.empresa ?? null };
         if (!actor.empresa) projectFilter.administrador = actor._id;
-        if (!(await Project.exists(projectFilter)) || !(await User.exists({ _id: record.desarrollador, rol: 'user', empresa: actor.empresa ?? null }))) {
+        if (!(await Project.exists(projectFilter)) || !(await User.exists({ _id: record.desarrollador, rol: 'user', empresa: actor.empresa ?? null, perfilCompleto: true }))) {
           return res.status(404).json({ error: 'Proyecto o desarrollador no encontrado' });
         }
         if (requireTask && !(await Task.exists({ _id: record.tarea, proyecto: record.proyecto, desarrolladorAsignado: record.desarrollador }))) {

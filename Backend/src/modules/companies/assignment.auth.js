@@ -10,7 +10,7 @@ export async function validarAsignacionesEmpresa(projectId, asignaciones) {
   const developerIds = asignaciones.map(item => item.desarrolladorId);
   const [tasks, developers] = await Promise.all([
     Task.find({ _id: { $in: taskIds }, proyecto: project._id }).select('_id').lean(),
-    User.find({ _id: { $in: developerIds }, rol: 'user', empresa: project.empresa ?? null }).select('_id').lean(),
+    User.find({ _id: { $in: developerIds }, rol: 'user', empresa: project.empresa ?? null, perfilCompleto: true }).select('_id').lean(),
   ]);
   const validTasks = new Set(tasks.map(task => String(task._id)));
   const validDevelopers = new Set(developers.map(developer => String(developer._id)));

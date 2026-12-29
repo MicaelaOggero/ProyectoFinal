@@ -40,7 +40,7 @@ export const previewObtenerAsignacionesPorTiempoIA = async (projectId) => {
   tareas = ordenarTareas(tareas);
 
   // 🔹 Obtener desarrolladores
-  let desarrolladores = await User.find({ rol: "user", empresa: project.empresa ?? null });
+  let desarrolladores = await User.find({ rol: "user", empresa: project.empresa ?? null, perfilCompleto: true });
 
   const candidatosPorTarea = {};
   const devsDataPorTarea = {};

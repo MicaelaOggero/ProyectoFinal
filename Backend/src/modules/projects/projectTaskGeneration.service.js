@@ -107,7 +107,7 @@ function normalizeTask(task, project) {
 }
 
 async function getAvailableDeveloperSkills(empresa) {
-  const developers = await User.find({ rol: "user", empresa: empresa ?? null }).select("habilidades").lean();
+  const developers = await User.find({ rol: "user", empresa: empresa ?? null, perfilCompleto: true }).select("habilidades").lean();
   return normalizarListaHabilidades(
     developers.flatMap((developer) =>
       (developer.habilidades || []).map((skill) => skill.nombre)

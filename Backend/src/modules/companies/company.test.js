@@ -159,7 +159,7 @@ test('la búsqueda manual usa las fechas reales de la tarea y filtra desarrollad
   let filter;
   User.find = value => { filter = value; return query([{ _id: 'dev-a', nombre: 'Ana', habilidades: [{ nombre: 'nodejs' }], calendario: [{ fecha: new Date('2026-11-23'), horasDisponibles: 8 }] }]); };
   const result = await buscarUsuariosDisponiblesParaTareaService({ tareaId: 'tarea-a', incluirAlternativas: true }, 'admin-a');
-  assert.deepEqual(filter, { rol: 'user', empresa: 'empresa-a' });
+  assert.deepEqual(filter, { rol: 'user', empresa: 'empresa-a', perfilCompleto: true });
   assert.equal(result[0].horasEnPlazo, 8);
   assert.equal(result[0].cumpleHabilidades, true);
 });

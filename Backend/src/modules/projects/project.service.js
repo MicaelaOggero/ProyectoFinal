@@ -265,7 +265,7 @@ export async function calificarDesarrolladoresProyectoService(
     if (!Number.isFinite(p) || p < 1 || p > 5) {
       throw new Error(`Puntuación inválida para ${c.desarrolladorId}. Debe ser 1 a 5`);
     }
-    const dev = await User.exists({ _id: c.desarrolladorId, rol: 'user', empresa: proyecto.empresa ?? null });
+    const dev = await User.exists({ _id: c.desarrolladorId, rol: 'user', empresa: proyecto.empresa ?? null, perfilCompleto: true });
     const participa = await Task.exists({ proyecto: projectId, desarrolladorAsignado: c.desarrolladorId });
     if (!dev || !participa) throw new Error('El desarrollador no participa en este proyecto');
   }

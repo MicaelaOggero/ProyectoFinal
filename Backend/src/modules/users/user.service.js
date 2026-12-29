@@ -158,7 +158,7 @@ export async function buscarUsuariosDisponiblesParaTareaService(payload, adminId
   }
 
   // Trae solo usuarios rol="user" con calendario (lo mínimo necesario)
-  const users = await User.find({ rol: "user", empresa: proyecto.empresa ?? null })
+  const users = await User.find({ rol: "user", empresa: proyecto.empresa ?? null, perfilCompleto: true })
     .select("nombre apellido email rol calendario habilidades")
     .lean();
 

@@ -164,8 +164,8 @@ async function resolveDeveloper(data, companyId) {
   if (!data.desarrolladorEmail && !data.desarrolladorId) return null;
 
   const developer = data.desarrolladorId
-    ? await User.findOne({ _id: data.desarrolladorId, rol: "user", empresa: companyId ?? null })
-    : await User.findOne({ email: String(data.desarrolladorEmail).toLowerCase(), rol: "user", empresa: companyId ?? null });
+    ? await User.findOne({ _id: data.desarrolladorId, rol: "user", empresa: companyId ?? null, perfilCompleto: true })
+    : await User.findOne({ email: String(data.desarrolladorEmail).toLowerCase(), rol: "user", empresa: companyId ?? null, perfilCompleto: true });
 
   if (!developer) throw new Error("No se encontro el desarrollador asignado");
   return developer;
