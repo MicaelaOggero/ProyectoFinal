@@ -275,7 +275,7 @@ export default {
         dni: '',
         aniosExperiencia: 0,
         costoPorHora: 0,
-        habilidades: [{ nombre: '', nivel: '' }],
+        habilidades: [],
         preferencias: []
       };
     },
@@ -365,14 +365,9 @@ export default {
         dni: this.user.dni || '',
         aniosExperiencia: this.user.aniosExperiencia || 0,
         costoPorHora: this.user.costoPorHora || 0,
-        habilidades: this.user.habilidades ? [...this.user.habilidades] : [{ nombre: '', nivel: '' }],
+        habilidades: Array.isArray(this.user.habilidades) ? [...this.user.habilidades] : [],
         preferencias: this.user.preferencias || []
       };
-      
-      // Asegurar que siempre haya al menos una habilidad
-      if (this.editForm.habilidades.length === 0) {
-        this.editForm.habilidades = [{ nombre: '', nivel: '' }];
-      }
       
       this.editModalInstance.show();
     },

@@ -391,7 +391,7 @@ export default {
         dni: this.user.dni || '',
         aniosExperiencia: this.user.aniosExperiencia || null,
         costoPorHora: this.user.costoPorHora || null,
-        habilidades: this.user.habilidades ? [...this.user.habilidades] : [{ nombre: '', nivel: '' }],
+        habilidades: Array.isArray(this.user.habilidades) ? [...this.user.habilidades] : [],
         preferencias: this.user.preferencias || []
       };
       this.editMessage = '';
