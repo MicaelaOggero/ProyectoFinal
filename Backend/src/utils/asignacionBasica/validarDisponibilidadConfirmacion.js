@@ -6,6 +6,9 @@ export function verificarHorasPorDia(asignaciones, desarrolladores) {
   const acumulado = new Map();
   for (const asignacion of asignaciones) {
     const dev = usuarios.get(String(asignacion.desarrolladorId));
+    if (!Array.isArray(asignacion.dias) || asignacion.dias.length === 0) {
+      throw new Error(`La tarea ${asignacion.tareaId} no tiene días u horas distribuidas.`);
+    }
     if (!dev) throw new Error('No se encontró uno de los desarrolladores. Volvé a generar la simulación.');
     for (const dia of asignacion.dias || []) {
       const fecha = new Date(dia.fecha);
@@ -16,7 +19,10 @@ export function verificarHorasPorDia(asignaciones, desarrolladores) {
       const claveFecha = fecha.toISOString().slice(0, 10);
       const clave = `${dev._id}:${claveFecha}`;
       const registro = (dev.calendario || []).find(d => new Date(d.fecha).toISOString().slice(0, 10) === claveFecha);
-      const disponibles = Number(registro?.horasDisponibles) || 0;
+      if (!registro) {
+        throw new Error(`${dev.nombre || 'El desarrollador'} no tiene disponibilidad registrada para el ${claveFecha}.`);
+      }
+      const disponibles = Number(registro.horasDisponibles);
       const total = (acumulado.get(clave) || 0) + horas;
       if (total > disponibles + 1e-8) {
         throw new Error(`${dev.nombre || 'El desarrollador'} tiene ${disponibles} horas disponibles el ${claveFecha}, pero las tareas requieren ${total}. Volvé a distribuir las horas.`);
@@ -27,6 +33,9 @@ export function verificarHorasPorDia(asignaciones, desarrolladores) {
 }
 
 export async function validarDisponibilidadConfirmacion(asignaciones) {
+  if (!Array.isArray(asignaciones) || asignaciones.length === 0) {
+    throw new Error('No hay asignaciones para confirmar.');
+  }
   const idsTareas = asignaciones.map(a => a.tareaId);
   const idsDev = [...new Set(asignaciones.map(a => String(a.desarrolladorId)))];
   const [existentes, desarrolladores] = await Promise.all([

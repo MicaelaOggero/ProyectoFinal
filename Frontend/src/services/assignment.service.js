@@ -6,6 +6,30 @@ const API_URL = process.env.VUE_APP_API_URL || 'http://localhost:8080/api';
 axios.defaults.withCredentials = true;
 
 class AssignmentService {
+  _normalizeConfirmationPayload(projectId, payload) {
+    if (!payload) throw new Error('No se recibieron sugerencias para confirmar.');
+
+    const nested = payload.sugerencias && typeof payload.sugerencias === 'object'
+      ? payload.sugerencias
+      : {};
+    const source = { ...payload, ...nested };
+    const asignaciones = Array.isArray(source.asignaciones) ? source.asignaciones : [];
+    const totalHoras = asignaciones.reduce((total, asignacion) => {
+      return total + Number(asignacion?.horasTotales ?? asignacion?.tiempoEstimadoHoras ?? 0);
+    }, 0);
+
+    return {
+      ...source,
+      projectId,
+      asignaciones,
+      costoTotalSimulado: Number(source.costoTotalSimulado ?? source.costoTotalProyecto ?? source.costoTotal ?? 0),
+      tiempoTotalEstimado: Number(source.tiempoTotalEstimado ?? source.tiempoTotalEstimadoRealProyecto ?? source.tiempoTotal ?? totalHoras),
+      tiempoTotalSimulado: Number(source.tiempoTotalSimulado ?? source.tiempoTotalEstimadoRealProyecto ?? source.tiempoTotal ?? totalHoras),
+      calidadPromedioTareas: Number(source.calidadPromedioTareas ?? source.calidadPromedioProyecto ?? source.calidad ?? 0),
+      calidadPromedioSimulado: Number(source.calidadPromedioSimulado ?? source.calidadPromedioProyecto ?? source.calidad ?? 0)
+    };
+  }
+
   // Obtener asignaciones por proyecto
   async getAssignmentsByProject(projectId) {
     try {
@@ -77,8 +101,8 @@ class AssignmentService {
   // Confirmar asignaci?n b?sica
   async confirmBasicAssignment(projectId, payload) {
     try {
-      // El payload debe incluir: projectId, asignaciones, costoTotalSimulado, tiempoTotalEstimado, tiempoTotalSimulado, calidadPromedioTareas, calidadPromedioSimulado
-      const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/basica`, payload);
+      const body = this._normalizeConfirmationPayload(projectId, payload);
+      const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/basica`, body);
       return response.data;
     } catch (error) {
       console.error('Error confirmando asignaci?n b?sica:', error);
@@ -100,8 +124,8 @@ class AssignmentService {
   // Confirmar asignaci?n por costo
   async confirmCostAssignment(projectId, payload) {
     try {
-      // El payload debe incluir: projectId, asignaciones, costoTotalSimulado, tiempoTotalEstimado, tiempoTotalSimulado, calidadPromedioTareas, calidadPromedioSimulado
-      const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/costo`, payload);
+      const body = this._normalizeConfirmationPayload(projectId, payload);
+      const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/costo`, body);
       return response.data;
     } catch (error) {
       console.error('Error confirmando asignaci?n por costo:', error);
@@ -123,23 +147,7 @@ class AssignmentService {
   // Confirmar asignaci?n por tiempo
   async confirmTimeAssignment(projectId, payload) {
     try {
-      if (!payload) {
-        throw new Error('No se recibieron sugerencias para confirmar (tiempo).');
-      }
-
-      let body = payload;
-
-      if (!Array.isArray(body.asignaciones) && payload.sugerencias?.asignaciones) {
-        body = payload.sugerencias;
-      }
-
-      if (!body.projectId) {
-        body = {
-          ...body,
-          projectId
-        };
-      }
-
+      const body = this._normalizeConfirmationPayload(projectId, payload);
       const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/tiempo`, body);
       return response.data;
     } catch (error) {
@@ -162,23 +170,7 @@ class AssignmentService {
   // Confirmar asignaci?n por calidad
   async confirmQualityAssignment(projectId, payload) {
     try {
-      if (!payload) {
-        throw new Error('No se recibieron sugerencias para confirmar (calidad).');
-      }
-
-      let body = payload;
-
-      if (!Array.isArray(body.asignaciones) && payload.sugerencias?.asignaciones) {
-        body = payload.sugerencias;
-      }
-
-      if (!body.projectId) {
-        body = {
-          ...body,
-          projectId
-        };
-      }
-
+      const body = this._normalizeConfirmationPayload(projectId, payload);
       const response = await axios.post(`${API_URL}/assignment/iaconfirm/proyecto/${projectId}/calidad`, body);
       return response.data;
     } catch (error) {

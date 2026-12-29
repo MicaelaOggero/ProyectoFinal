@@ -2914,14 +2914,12 @@ export default {
         if (this.selectedAssignmentType === 'availability') {
           confirmResult = await AssignmentService.confirmBasicAssignment(
             this.selectedProject,
-            this.previewData.asignaciones,
-            this.previewData.costoTotalProyecto
+            this.previewData
           );
         } else if (this.selectedAssignmentType === 'cost') {
           confirmResult = await AssignmentService.confirmCostAssignment(
             this.selectedProject,
-            this.previewData.asignaciones,
-            this.previewData.costoTotalProyecto
+            this.previewData
           );
         } else if (this.selectedAssignmentType === 'time') {
           if (!this.previewData.confirmPayload) {
@@ -2941,7 +2939,15 @@ export default {
           );
         }
 
-        // Mostrar mensaje de éxito
+        const resultados = Array.isArray(confirmResult?.resultados) ? confirmResult.resultados : [];
+        const problemas = resultados.filter(resultado => resultado.estado !== 'ok');
+        if (problemas.length > 0) {
+          const detalle = problemas.map(resultado => `- ${resultado.tarea || 'Tarea'}: ${resultado.mensaje || resultado.estado}`).join('\n');
+          alert(`No se completaron todas las asignaciones:\n\n${detalle}`);
+          return;
+        }
+
+        // Mostrar mensaje de éxito solo cuando todas las asignaciones fueron guardadas
         alert(`✅ ${confirmResult.message}\n\nAsignaciones guardadas correctamente.`);
 
         // Guardar resultados para mostrar en el resumen

@@ -25,10 +25,15 @@ async function verificarEmpresaActiva(user) {
 }
 
 async function verificarDesarrolladorDeProyecto(developerId, project) {
-  const developer = await User.findById(developerId);
-  if (!developer || developer.rol !== 'user' || String(developer.empresa ?? '') !== String(project.empresa ?? '')) {
-    throw new Error('El desarrollador no pertenece a la empresa del proyecto');
+  if (!developerId) throw new Error('No se indicó un desarrollador para la tarea');
+  const developer = await User.findById(developerId).select('nombre apellido rol empresa perfilCompleto');
+  if (!developer) throw new Error(`El desarrollador ${developerId} no existe`);
+  const nombre = `${developer.nombre || ''} ${developer.apellido || ''}`.trim() || developerId;
+  if (developer.rol !== 'user') throw new Error(`${nombre} no tiene rol de desarrollador`);
+  if (String(developer.empresa ?? '') !== String(project.empresa ?? '')) {
+    throw new Error(`${nombre} pertenece a otra empresa (desarrollador: ${developer.empresa || 'sin empresa'}; proyecto: ${project.empresa || 'sin empresa'})`);
   }
+  if (developer.perfilCompleto !== true) throw new Error(`El perfil de ${nombre} no está completo`);
 }
 
 async function notificarCambioResponsable(tarea, anterior, nuevo, usuarioId) {
