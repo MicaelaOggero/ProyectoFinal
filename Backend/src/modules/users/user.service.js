@@ -31,7 +31,7 @@ export const getUserById = async (id) => {
 
 // Actualizar un usuario
 export const updateUser = async (id, data, options = {}) => {
-  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'costoPorHora', 'preferencias', 'calendario'];
+  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'costoPorHora', 'calendario'];
   const safeData = Object.fromEntries(allowed.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
   const updated = await userDao.updateUser(id, safeData, options);
   if (!updated) return null;

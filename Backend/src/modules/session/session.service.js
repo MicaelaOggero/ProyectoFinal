@@ -153,7 +153,7 @@ export const getProfile = async (userId) => {
 // Actualizar perfil de usuario
 export const updateMe = async (userId, data) => {
   if (!userId) throw { status: 401, message: "No autorizado" };
-  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia', 'preferencias'];
+  const allowed = ['nombre', 'apellido', 'dni', 'habilidades', 'aniosExperiencia'];
   const safeData = Object.fromEntries(allowed.filter(key => Object.hasOwn(data, key)).map(key => [key, data[key]]));
   const current = await sessionDao.findById(userId);
   if (!current) throw { status: 404, message: 'Usuario no encontrado' };

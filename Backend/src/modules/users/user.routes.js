@@ -21,10 +21,10 @@ router.delete("/:id", authAdmin, authorizeCurrentUser('id'), userController.dele
 router.get("/:userId/calendario", auth, authorizeCurrentUser(), userController.obtenerCalendario);
 
 //Editar disponibilidad de un desarrollador (admin puede editar cualquier calendario)
-router.put("/:userId/calendario", auth, authorizeCurrentUser(), userController.editarCalendario);
+router.put("/:userId/calendario", authAdmin, authorizeCurrentUser(), userController.editarCalendario);
 
 //Crear calendario para un usuario específico
-router.post("/crearCalendario/:userId", auth, authorizeCurrentUser(), userController.crearCalendarioUsuario);
+router.post("/crearCalendario/:userId", authAdmin, authorizeCurrentUser(), userController.crearCalendarioUsuario);
 
 // Obtener candidatos disponibles para una tarea específica
 router.post("/candidatos", authAdmin, userController.postCandidatosDisponiblesController);

@@ -46,7 +46,7 @@
         </button>
       </div>
 
-      <div v-else-if="profileComplete" class="success-section">
+      <div v-else-if="false && profileComplete" class="success-section">
         <div class="success-icon">
           <i class="bi bi-check-circle"></i>
         </div>
@@ -107,8 +107,8 @@ export default {
     }
   },
 
-  async mounted() {
-    await this.handleCallback();
+  mounted() {
+    // El callback ya se procesa en created(). Evitar dos verificaciones y dos timers.
   },
   beforeUnmount() {
     if (this.redirectInterval) {
@@ -137,14 +137,13 @@ export default {
     const profileCheck = await AuthService.checkProfileCompletion();
     
     if (!profileCheck.isComplete) {
-      this.$router.replace('/mi-perfil');
+      await this.$router.replace('/mi-perfil');
       return;
-    } else if (user.rol === 'user' && !user.approved) {
-      this.pendingApproval = true;
-    } else {
-      this.profileComplete = true;
-      this.startRedirect();
     }
+
+    // Los perfiles completos entran directamente al dashboard, sin pantalla intermedia.
+    this.$root.currentUser = profileCheck.user;
+    await this.$router.replace({ name: 'Dashboard' });
     
   } catch (error) {
     console.error('Error en callback de Google:', error);
@@ -201,6 +200,7 @@ export default {
           }
           
           this.needsProfileCompletion = false;
+          this.$root.currentUser = profileCheck.user;
           
           // Ir directamente al dashboard sin esperar aprobación
           this.profileComplete = true;
@@ -216,14 +216,27 @@ export default {
 
 
     startRedirect() {
+      if (this.redirectInterval) {
+        clearInterval(this.redirectInterval);
+      }
       this.redirectProgress = 0;
       this.redirectInterval = setInterval(() => {
         this.redirectProgress += 10;
         if (this.redirectProgress >= 100) {
           clearInterval(this.redirectInterval);
-          this.$router.push('/dashboard');
+          this.redirectInterval = null;
+          this.redirectToDashboard();
         }
       }, 200);
+    },
+
+    async redirectToDashboard() {
+      try {
+        await this.$router.replace({ name: 'Dashboard' });
+      } catch (error) {
+        console.error('No se pudo redirigir al dashboard:', error);
+        window.location.assign('/dashboard');
+      }
     },
 
     goToLogin() {

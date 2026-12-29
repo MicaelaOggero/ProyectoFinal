@@ -34,8 +34,8 @@
             <div v-else class="profile-empty"><i class="bi bi-code-slash" aria-hidden="true"></i><p>Agregá tus habilidades para completar tu perfil.</p><button type="button" class="profile-text-button" @click="editProfile">Agregar habilidades <i class="bi bi-arrow-right" aria-hidden="true"></i></button></div>
           </section>
           <section v-if="isDeveloper" class="profile-panel profile-section" aria-labelledby="my-preferences-title">
-            <div class="profile-section-heading"><span class="profile-icon green"><i class="bi bi-sliders" aria-hidden="true"></i></span><div><h2 id="my-preferences-title">Preferencias de trabajo</h2><p>Intereses para próximos proyectos</p></div></div>
-            <p class="profile-preference-copy">{{ preferenceText || 'Todavía no registraste tus preferencias.' }}</p>
+            <div class="profile-section-heading"><span class="profile-icon green"><i class="bi bi-star" aria-hidden="true"></i></span><div><h2 id="my-preferences-title">Preferencias por habilidad</h2><p>Calculadas según tus calificaciones de tareas</p></div></div>
+            <p v-if="false" class="profile-preference-copy">{{ preferenceText }}</p>
             <div v-if="user.preferenciasHabilidad?.length" class="rated-preferences"><div v-for="preference in user.preferenciasHabilidad" :key="preference.habilidad"><span>{{ preference.habilidad }}</span><strong>{{ Number(preference.puntuacionPromedio || 0).toFixed(1) }} / 5</strong></div><small>Según tus calificaciones de tareas.</small></div>
           </section>
         </div>
@@ -47,8 +47,8 @@
           <section v-if="isDeveloper" class="profile-panel profile-section profile-calendar" aria-labelledby="my-calendar-title">
             <div class="profile-section-heading"><span class="profile-icon blue"><i class="bi bi-calendar3" aria-hidden="true"></i></span><div><h2 id="my-calendar-title">Calendario de disponibilidad</h2><p>Consultá y organizá las horas de cada día</p></div></div>
             <div v-if="calendarLoading" class="profile-state" role="status"><div class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></div><p>Cargando calendario...</p></div>
-            <CalendarAvailability v-else ref="calendarAvailability" :user-calendar="userCalendar" :user-id="user._id" @update-availability="handleUpdateAvailability" @remove-availability="handleRemoveAvailability" @initialize-default-availability="handleInitializeDefaultAvailability" @update-work-days-config="handleUpdateWorkDaysConfig" @load-assigned-tasks="handleLoadAssignedTasks" @update-calendar-data="handleUpdateCalendarData" />
-            <p class="profile-calendar-hint"><i class="bi bi-info-circle" aria-hidden="true"></i>Seleccioná un día para ajustar sus horas, o usá Configurar para definir tu jornada.</p>
+            <CalendarAvailability v-else ref="calendarAvailability" :user-calendar="userCalendar" :user-id="user._id" :read-only="true" @update-availability="handleUpdateAvailability" @remove-availability="handleRemoveAvailability" @initialize-default-availability="handleInitializeDefaultAvailability" @update-work-days-config="handleUpdateWorkDaysConfig" @load-assigned-tasks="handleLoadAssignedTasks" @update-calendar-data="handleUpdateCalendarData" />
+            <p class="profile-calendar-hint"><i class="bi bi-info-circle" aria-hidden="true"></i>Solo un administrador puede modificar tu disponibilidad.</p>
           </section>
         </div>
       </div>
@@ -167,7 +167,7 @@
               </div>
 
               <!-- Preferencias -->
-              <div class="row mb-4">
+              <div class="row mb-4 d-none">
                 <div class="col-12">
                   <h6 class="text-info mb-3">
                     <i class="bi bi-heart me-2"></i>Preferencias de Trabajo
@@ -395,6 +395,7 @@ export default {
       this.saving = true;
       this.editMessage = '';
       this.editMessageClass = '';
+      const wasProfileComplete = this.user?.perfilCompleto === true;
 
       try {
         // Validar campos requeridos
@@ -424,6 +425,12 @@ export default {
         if (updatedUser) {
           // Recargar el perfil del usuario
           await this.loadUserProfile();
+          if (!wasProfileComplete && this.user?.perfilCompleto === true) {
+            this.closeEditModal();
+            window.alert('Perfil activo. Ya tenés acceso a todas las funciones.');
+            this.$router.replace('/dashboard');
+            return;
+          }
           
           this.editMessage = '¡Perfil actualizado exitosamente!';
           this.editMessageClass = 'alert-success';

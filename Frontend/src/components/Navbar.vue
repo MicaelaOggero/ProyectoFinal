@@ -7,10 +7,10 @@
         <button v-if="isAuthenticated" ref="menuButton" type="button" class="menu-trigger" aria-label="Abrir menú de navegación" aria-controls="navigation-drawer" :aria-expanded="menuOpen" @click="openMenu">
           <i class="bi bi-list" aria-hidden="true"></i>
         </button>
-        <router-link to="/dashboard" class="nav-link-icon">
+        <router-link to="/dashboard" class="nav-link-icon" @click="handleHomeClick">
           <i class="bi bi-house-door-fill home-icon me-3" title="Inicio"></i>
         </router-link>
-        <span v-if="isAuthenticated" class="notification-wrapper me-3" @click="openNotifications">
+        <span v-if="isAuthenticated" class="notification-wrapper me-3" role="button" tabindex="0" @click="openNotifications" @keydown.enter="openNotifications" @keydown.space.prevent="openNotifications">
           <i class="bi bi-bell notification-icon" title="Notificaciones"></i>
           <span class="notification-badge" :class="{ 'notification-badge-zero': notificationCount === 0 }">{{ notificationCount > 99 ? '99+' : notificationCount }}</span>
         </span>
@@ -39,6 +39,10 @@
           <router-link v-else class="nav-link" to="/login">Iniciar Sesión</router-link>
         </div>
       </div>
+    </div>
+    <div v-if="profileAccessMessage" class="profile-access-alert alert alert-info alert-dismissible fade show" role="alert">
+      <i class="bi bi-info-circle me-2" aria-hidden="true"></i>{{ profileAccessMessage }}
+      <button type="button" class="btn-close" aria-label="Cerrar" @click="profileAccessMessage = ''"></button>
     </div>
     <Teleport to="body">
       <div v-if="menuOpen" class="drawer-layer" @keydown.esc.stop="closeMenu" @keydown.tab="trapMenuFocus">
@@ -77,7 +81,8 @@ export default {
       logoBrandUrl,
       currentUser: null,
       notificationCount: 0,
-      menuOpen: false
+      menuOpen: false,
+      profileAccessMessage: ''
     };
   },
   computed: {
@@ -86,6 +91,9 @@ export default {
     },
     isUserAdmin() {
       return AuthService.isAdmin(this.currentUser);
+    },
+    profileIncomplete() {
+      return this.currentUser?.rol === 'user' && this.currentUser?.perfilCompleto !== true;
     }
   },
   async mounted() {
@@ -112,8 +120,21 @@ export default {
   },
   methods: {
     openMenu() {
+      if (this.profileIncomplete) {
+        this.showProfileAccessMessage();
+        return;
+      }
       this.menuOpen = true;
       this.$nextTick(() => this.$refs.drawerClose?.focus());
+    },
+    handleHomeClick(event) {
+      if (this.profileIncomplete) {
+        event.preventDefault();
+        this.showProfileAccessMessage();
+      }
+    },
+    showProfileAccessMessage() {
+      this.profileAccessMessage = 'Vas a tener acceso a estas opciones cuando termines de completar tu perfil.';
     },
     closeMenu() {
       this.menuOpen = false;
@@ -179,6 +200,10 @@ export default {
       }
     },
     openNotifications() {
+      if (this.profileIncomplete) {
+        this.showProfileAccessMessage();
+        return;
+      }
       if (this.$refs.adminNotifications) {
         this.$refs.adminNotifications.show();
       }
@@ -493,6 +518,16 @@ export default {
   max-width: min(90vw, 320px);
   object-fit: contain;
   display: block;
+}
+.profile-access-alert {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  z-index: 1200;
+  width: min(560px, calc(100vw - 2rem));
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: 0 8px 24px rgba(20, 43, 67, .18);
 }
 @media (max-width: 767.98px) {
   .navbar-logo { height: 52px; max-width: 30vw; }

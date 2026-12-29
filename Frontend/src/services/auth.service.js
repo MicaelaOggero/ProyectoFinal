@@ -88,7 +88,6 @@ class AuthService {
         rol: profileData.rol || 'user',
         aniosExperiencia: profileData.aniosExperiencia || 0,
         costoPorHora: profileData.costoPorHora || 0,
-        preferencias: profileData.preferencias || [],
         habilidades: profileData.habilidades || []
       };
       
@@ -110,7 +109,9 @@ class AuthService {
     const token = localStorage.getItem("token"); // ajusta según donde guardes el token
     console.log('token recuperado:', token);
 
-const response = await axios.put(`${API_URL}/me`, profileData, {
+const profileWithoutPreferences = { ...profileData };
+delete profileWithoutPreferences.preferencias;
+const response = await axios.put(`${API_URL}/me`, profileWithoutPreferences, {
   headers: {
     Authorization: `Bearer ${token}`,
   },

@@ -56,7 +56,7 @@
             </div>
             <div v-else class="profile-empty"><i class="bi bi-code-square" aria-hidden="true"></i><p>Aún no hay habilidades registradas.</p></div>
           </section>
-          <section class="profile-panel profile-section" aria-labelledby="profile-preferences-title">
+          <section v-if="false" class="profile-panel profile-section" aria-labelledby="profile-preferences-title">
             <div class="profile-section-heading"><span class="section-icon green"><i class="bi bi-sliders" aria-hidden="true"></i></span><div><h2 id="profile-preferences-title">Preferencias de trabajo</h2><p>Intereses para próximos proyectos</p></div></div>
             <p v-if="preferenceText" class="preference-text">{{ preferenceText }}</p>
             <template v-else-if="user.preferencias?.tipoTarea?.length || user.preferencias?.tecnologias?.length">
@@ -83,12 +83,25 @@
             <CalendarAvailability v-else
               :user-id="user._id"
               :user-calendar="userCalendar"
+              :read-only="!isUserAdmin"
               @update-availability="handleUpdateAvailability"
               @remove-availability="handleRemoveAvailability"
               @initialize-default-availability="handleInitializeDefaultAvailability"
               @update-work-days-config="handleUpdateWorkDaysConfig"
               @update-calendar-data="handleUpdateCalendarData"
             />
+          </section>
+          <section v-if="isUserAdmin && user.rol === 'user'" class="profile-panel profile-section" aria-labelledby="performance-history-title">
+            <div class="profile-section-heading">
+              <span class="section-icon amber"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+              <div><h2 id="performance-history-title">Historial de desempeno</h2><p>Resumen del rendimiento del desarrollador</p></div>
+            </div>
+            <div class="performance-grid">
+              <div class="performance-stat"><span class="performance-stat-label">Rendimiento promedio</span><strong>{{ user.rendimientoHistorico?.tareasCompletadas ? Number(user.rendimientoHistorico.promedioPorcentaje || 0).toFixed(1) + '%' : 'Sin datos' }}</strong><small>Segun sus tareas completadas</small></div>
+              <div class="performance-stat"><span class="performance-stat-label">Tareas completadas</span><strong>{{ user.rendimientoHistorico?.tareasCompletadas || 0 }}</strong><small>Total registrado</small></div>
+              <div class="performance-stat"><span class="performance-stat-label">Calidad promedio</span><strong>{{ user.puntuacionPromedioCalidad?.tareasCalificadas ? Number(user.puntuacionPromedioCalidad.puntuacionPromedio || 0).toFixed(1) + '/5' : 'Sin datos' }}</strong><small>{{ user.puntuacionPromedioCalidad?.tareasCalificadas || 0 }} tareas calificadas</small></div>
+              <div class="performance-stat"><span class="performance-stat-label">Feedback historico</span><strong>{{ user.feedbackHistorico?.vecesCalificado ? Number(user.feedbackHistorico.puntuacionPromedio || 0).toFixed(1) + '/5' : 'Sin datos' }}</strong><small>{{ user.feedbackHistorico?.vecesCalificado || 0 }} evaluaciones</small></div>
+            </div>
           </section>
           <section v-if="user.historialDesempeño?.length" class="profile-panel profile-section" aria-labelledby="profile-history-title">
             <div class="profile-section-heading"><span class="section-icon amber"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span><div><h2 id="profile-history-title">Historial de desempeño</h2><p>Calificaciones registradas por proyecto</p></div></div>
@@ -207,7 +220,7 @@
               </div>
 
               <!-- Preferencias -->
-              <div class="row mb-4">
+              <div class="row mb-4 d-none">
                 <div class="col-12">
                   <h6 class="text-info mb-3">
                     <i class="bi bi-heart me-2"></i>Preferencias de Trabajo
@@ -440,8 +453,7 @@ export default {
           dni: this.editForm.dni,
           aniosExperiencia: this.editForm.aniosExperiencia,
           costoPorHora: this.editForm.costoPorHora,
-          habilidades: validSkills,
-          preferencias: this.editForm.preferencias
+          habilidades: validSkills
         };
         
         // Actualizar el usuario
@@ -687,6 +699,11 @@ export default {
 .profile-page .modal-title { font-size: 1.1rem; font-weight: 650; }
 .profile-page .modal-footer .btn { width: auto; margin: 0; font-size: 0.9rem; border-radius: 0.5rem; }
 .profile-page button:focus-visible { outline: 3px solid #84b8ff; outline-offset: 3px; }
+.performance-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.performance-stat { padding: .9rem; border: 1px solid #e9edf5; border-radius: .6rem; background: #fcfcff; }
+.performance-stat-label { display: block; color: #64748b; font-size: .72rem; line-height: 1.4; }
+.performance-stat strong { display: block; margin-top: .45rem; color: #243b53; font-size: 1.2rem; }
+.performance-stat small { display: block; margin-top: .35rem; color: #8795a5; font-size: .67rem; line-height: 1.4; }
 
 /* El calendario compartido adopta el tema solamente dentro de este perfil. */
 .profile-calendar :deep(.calendar-availability) { padding: 0; box-shadow: none; background: transparent; }
@@ -732,5 +749,6 @@ export default {
   .profile-calendar :deep(.calendar-availability > .d-flex > .d-flex) { width: 100%; gap: 0.4rem !important; }
   .profile-calendar :deep(.calendar-availability > .d-flex .btn:first-child) { flex-basis: 100%; }
   .profile-calendar :deep(.calendar-availability > .d-flex .fw-bold) { flex: 1; min-width: 0; }
+  .performance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

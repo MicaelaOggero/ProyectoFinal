@@ -7,6 +7,7 @@
       </h6>
       <div class="d-flex gap-2">
         <button 
+          v-if="!readOnly"
           class="btn btn-outline-primary btn-sm" 
           @click="openWorkDaysModal"
           title="Configurar días laborales"
@@ -324,6 +325,10 @@ export default {
     userId: {
       type: String,
       required: true
+    },
+    readOnly: {
+      type: Boolean,
+      default: false
     }
   },
   data() {
@@ -543,6 +548,7 @@ export default {
       }
     },
     selectDay(day) {
+      if (this.readOnly) return;
       if (!day.isCurrentMonth) return;
       
       // 🔍 Validación del backend: Verificar si hay tareas asignadas a ese día
@@ -581,6 +587,7 @@ export default {
       this.editingHours = hours;
     },
     async saveAvailability() {
+      if (this.readOnly) return;
       if (!this.selectedDay) return;
       
       this.saving = true;
@@ -612,6 +619,7 @@ export default {
       }
     },
     async removeAvailability() {
+      if (this.readOnly) return;
       if (!this.selectedDay) return;
       
       this.saving = true;
@@ -690,6 +698,7 @@ export default {
     
     // Métodos para el modal de configuración de días laborales
     openWorkDaysModal() {
+      if (this.readOnly) return;
       this.workDaysMessage = '';
       this.workDaysModalInstance.show();
     },

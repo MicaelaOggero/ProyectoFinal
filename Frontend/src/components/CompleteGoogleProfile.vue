@@ -75,7 +75,7 @@
              </div>
 
              <!-- Preferencias -->
-             <div class="mb-3">
+             <div class="mb-3 d-none">
                <label for="preferencias" class="form-label">Preferencias de Trabajo</label>
                <textarea 
                  class="form-control" 
