@@ -127,6 +127,15 @@ class ProjectService {
       const response = await axios.post(`${API_URL}/project`, backendProject, {
         withCredentials: !token
       });
+      /*
+      backendProject.generarTareasConIA = project.generarTareasConIA === true;
+      // El backend prioriza la cookie. Evitar que una cookie de otra sesión
+      // reemplace al token explícito en el alta de proyectos.
+      const token = localStorage.getItem('token');
+      const response = await axios.post(`${API_URL}/project`, backendProject, {
+        withCredentials: !token
+      });
+      */
       return response;
     } catch (error) {
       console.error('Error en createProject:', error);
