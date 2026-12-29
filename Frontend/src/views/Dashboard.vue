@@ -80,8 +80,52 @@
       </div>
     </div>
 
-    <!-- User Dashboard -->
-    <div v-else-if="currentUser" class="user-dashboard">
+    <!-- Developer Dashboard -->
+    <div v-else-if="currentUser" class="developer-dashboard">
+      <div class="developer-hero">
+        <div>
+          <span class="developer-eyebrow">ESPACIO DE TRABAJO</span>
+          <h1>Hola, {{ currentUser?.nombre }} <span>👋</span></h1>
+          <p>Gestioná tus proyectos, tareas, plazos y disponibilidad.</p>
+        </div>
+        <button class="profile-link" @click="navigateToProfile"><i class="bi bi-person-circle"></i> Ver mi perfil <i class="bi bi-arrow-up-right"></i></button>
+      </div>
+
+      <div class="deadline-card">
+        <div class="deadline-title"><i class="bi bi-bell"></i> Próximos vencimientos</div>
+        <div v-if="upcomingDeadlines.length === 0" class="deadline-empty">No tenés vencimientos próximos</div>
+        <div v-for="deadline in upcomingDeadlines.slice(0, 2)" :key="deadline._id" class="deadline-row">
+          <span class="deadline-dot" :class="`priority-${deadline.prioridad}`"></span><span class="deadline-name">{{ deadline.descripcion }}</span><strong>{{ formatShortDate(deadline.fechaEstimadaFin) }}</strong>
+        </div>
+      </div>
+
+      <div class="developer-grid">
+        <section class="developer-panel projects-panel">
+          <div class="developer-panel-heading"><h2><i class="bi bi-folder2-open"></i> Mis Proyectos</h2></div>
+          <div v-if="myProjects.length === 0" class="developer-empty">No tenés proyectos asignados aún.</div>
+          <div v-for="project in myProjects" :key="project._id" class="developer-project" @click="viewProject(project._id)">
+            <div class="project-icon"><i class="bi bi-folder2"></i></div><div class="project-body"><div class="project-title-row"><h3>{{ project.name }}</h3><span class="project-status-dot"></span></div><p>{{ project.description || 'Proyecto asignado' }}</p><div class="project-progress"><span :style="{ width: `${project.progreso || 0}%` }"></span></div></div><strong class="project-percent">{{ project.progreso || 0 }}%</strong>
+          </div>
+        </section>
+
+        <section class="developer-panel tasks-panel">
+          <div class="developer-panel-heading"><h2><i class="bi bi-list-task"></i> Mis Tareas</h2></div>
+          <div class="task-tabs"><button :class="{ active: selectedTaskTab === 'pendientes' }" @click="selectedTaskTab = 'pendientes'">Pendientes ({{ pendingTasks.length }})</button><button :class="{ active: selectedTaskTab === 'enProgreso' }" @click="selectedTaskTab = 'enProgreso'">En progreso ({{ inProgressTasks.length }})</button><button :class="{ active: selectedTaskTab === 'completadas' }" @click="selectedTaskTab = 'completadas'">Completadas ({{ completedTasksCount }})</button></div>
+          <div v-if="visibleDeveloperTasks.length === 0" class="developer-empty">No hay tareas en esta categoría.</div>
+          <div v-for="task in visibleDeveloperTasks.slice(0, 6)" :key="task._id" class="developer-task"><span class="task-check"><i v-if="task.estado === 'completada'" class="bi bi-check"></i></span><div class="developer-task-main"><h3>{{ task.descripcion }}</h3><span>{{ getProjectName(task.proyecto) }}</span></div><span class="task-date"><i class="bi bi-calendar3"></i> {{ formatShortDate(task.fechaEstimadaFin) }}</span><span class="task-priority" :class="`priority-${task.prioridad}`">{{ getTaskPriorityText(task.prioridad) }}</span></div>
+        </section>
+
+        <section class="developer-panel calendar-panel">
+          <div class="calendar-heading"><h2><i class="bi bi-calendar3"></i> Calendario</h2><div><button @click="changeCalendarMonth(-1)"><i class="bi bi-chevron-left"></i></button><strong>{{ calendarMonthLabel }}</strong><button @click="changeCalendarMonth(1)"><i class="bi bi-chevron-right"></i></button></div></div>
+          <div class="calendar-weekdays"><span v-for="day in weekDays" :key="day">{{ day }}</span></div>
+          <div class="developer-calendar-grid"><div v-for="day in developerCalendarDays" :key="day.date" class="calendar-day" :class="{ 'other-month': !day.isCurrentMonth, 'selected-day': day.isToday, weekend: day.isWeekend }"><strong>{{ day.dayNumber }}</strong><span v-for="task in day.tasks.slice(0, 1)" :key="task.tarea" class="calendar-task">⚑ {{ task.descripcion }}</span><span v-if="day.hoursAvailable > 0" class="calendar-hours">{{ day.hoursAvailable }}h</span></div></div>
+        </section>
+      </div>
+      <div class="developer-legend"><strong>Leyenda</strong><span><i class="bi bi-folder2"></i> Proyecto</span><span class="legend-task">⚑</span><span>Tarea (con plazo)</span><span class="legend-hours">8h</span><span>Horas disponibles</span><span class="legend-unavailable"></span><span>Día sin disponibilidad</span><span class="legend-selected"></span><span>Día seleccionado</span></div>
+    </div>
+
+    <!-- Legacy developer layout kept unreachable while the new dashboard is active -->
+    <div v-else-if="false" class="user-dashboard">
       <!-- Welcome Message -->
       <div class="welcome-section dashboard-hero">
         <div>
@@ -256,8 +300,8 @@
 <script>
 import ProjectService from '@/services/project.service.js';
 import UserService from '@/services/user.service.js';
-import TaskService from '@/services/task.service.js';
 import AuthService from '@/services/auth.service.js';
+import SessionService from '@/services/session.service.js';
 import StatsService from '@/services/stats.service.js';
 
 export default {
@@ -277,6 +321,11 @@ export default {
       myProjects: [],
       myTasks: [],
       completedTasksCount: 0,
+      upcomingDeadlines: [],
+      calendarTasks: [],
+      calendarMonth: '',
+      selectedTaskTab: 'pendientes',
+      weekDays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
       
       // Calendar data
       userCalendar: [],
@@ -301,6 +350,42 @@ export default {
       const minutos = Math.round((h - horas) * 60);
       if (minutos >= 60) return `${horas + 1}h 0m`;
       return `${horas}h ${minutos}m`;
+    },
+    pendingTasks() {
+      return this.myTasks.filter(task => task.estado === 'pendiente');
+    },
+    inProgressTasks() {
+      return this.myTasks.filter(task => task.estado === 'en curso');
+    },
+    visibleDeveloperTasks() {
+      return this.myTasks.filter(task => {
+        if (this.selectedTaskTab === 'pendientes') return task.estado === 'pendiente';
+        if (this.selectedTaskTab === 'enProgreso') return task.estado === 'en curso';
+        return task.estado === 'completada';
+      });
+    },
+    calendarMonthLabel() {
+      if (!this.calendarMonth) return '';
+      const [year, month] = this.calendarMonth.split('-').map(Number);
+      return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    },
+    developerCalendarDays() {
+      if (!this.calendarMonth) return [];
+      const [year, month] = this.calendarMonth.split('-').map(Number);
+      const first = new Date(Date.UTC(year, month - 1, 1));
+      const last = new Date(Date.UTC(year, month, 0));
+      const start = new Date(first);
+      start.setUTCDate(start.getUTCDate() - start.getUTCDay());
+      const end = new Date(last);
+      end.setUTCDate(end.getUTCDate() + (6 - end.getUTCDay()));
+      const days = [];
+      for (let date = new Date(start); date <= end; date.setUTCDate(date.getUTCDate() + 1)) {
+        const dateStr = date.toISOString().slice(0, 10);
+        const availability = this.userCalendar.find(entry => this.normalizeBackendDate(entry.fecha) === dateStr);
+        const tasks = this.calendarTasks.filter(entry => this.normalizeBackendDate(entry.fecha) === dateStr).map(entry => ({ ...entry, descripcion: this.getTaskDescription(entry.tarea) }));
+        days.push({ date: dateStr, dayNumber: date.getUTCDate(), isCurrentMonth: date.getUTCMonth() === month - 1, isToday: dateStr === new Date().toISOString().slice(0, 10), isWeekend: [0, 6].includes(date.getUTCDay()), hoursAvailable: availability?.horasDisponibles || 0, tasks });
+      }
+      return days;
     },
     miniCalendarDays() {
       console.log('🔍 Dashboard - miniCalendarDays computed:', {
@@ -374,8 +459,6 @@ export default {
       await this.checkUserSession();
       if (this.currentUser) {
         await this.loadDashboardData();
-        // Cargar el calendario del usuario
-        await this.loadUserCalendar();
       }
     } catch (error) {
       console.error('Error inicializando dashboard:', error);
@@ -456,45 +539,34 @@ export default {
     },
     async loadUserData() {
       try {
-        // Cargar todos los proyectos y usuarios para la asignación automática
-        const usersResponse = await UserService.getUsers();
-        this.allUsers = usersResponse.data;
-
-        // Cargar tareas del usuario actual
-        const tasksResponse = await TaskService.getTasksByDeveloper(this.currentUser._id);
-        this.myTasks = tasksResponse || [];
-        this.completedTasksCount = this.myTasks.filter(t => t.estado === 'completada').length;
-
-        // Para usuarios normales, las tareas ya vienen con el proyecto populado desde el backend
-        // Extraer proyectos únicos de las tareas (ya vienen con la información completa)
-        const uniqueProjects = new Map();
-        this.myTasks.forEach(task => {
-          if (task.proyecto && task.proyecto._id) {
-            // Mapear el proyecto populado al formato que espera el frontend
-            const mappedProject = {
-              _id: task.proyecto._id,
-              name: task.proyecto.nombre,
-              nombre: task.proyecto.nombre,
-              description: '',
-              startDate: '',
-              endDate: '',
-              difficulty: 'Media',
-              priority: 'Media',
-              status: 'Activo'
-            };
-            uniqueProjects.set(task.proyecto._id, mappedProject);
-          }
-        });
-        
-        this.myProjects = Array.from(uniqueProjects.values());
-
-        // Disponibilidad del usuario
-
-        // Cargar calendario del usuario
-        await this.loadUserCalendar();
+        const currentDate = new Date();
+        const month = `${currentDate.getUTCFullYear()}-${String(currentDate.getUTCMonth() + 1).padStart(2, '0')}`;
+        await this.loadDeveloperDashboard(month);
       } catch (error) {
         console.error('Error loading user data:', error);
       }
+    },
+    async loadDeveloperDashboard(month) {
+      const response = await SessionService.getDeveloperDashboard(month);
+      const dashboard = response.data.payload;
+      this.myTasks = dashboard.tareas?.todas || [];
+      this.completedTasksCount = dashboard.resumen?.tareasCompletadas || 0;
+      this.totalHoursWorked = dashboard.resumen?.horasTrabajadas || 0;
+      this.upcomingDeadlines = dashboard.proximosVencimientos || [];
+      this.calendarMonth = dashboard.calendario?.mes || month;
+      this.calendarTasks = dashboard.calendario?.tareas || [];
+      this.myProjects = (dashboard.proyectos || []).map(project => ({
+        _id: project._id,
+        name: project.nombre,
+        description: project.descripcion,
+        startDate: project.fechaInicioEstimada?.split('T')[0] || '',
+        endDate: project.fechaFinEstimada?.split('T')[0] || '',
+        priority: project.prioridad,
+        status: project.estado,
+        progreso: project.progreso
+      }));
+      this.userCalendar = dashboard.calendario?.disponibilidad || [];
+      this.calendarLoading = false;
     },
     // Navigation methods
     navigateToProjects() {
@@ -514,6 +586,19 @@ export default {
     },
     navigateToProfile() {
       this.$router.push({ name: 'MiPerfil' });
+    },
+    async changeCalendarMonth(offset) {
+      const [year, month] = this.calendarMonth.split('-').map(Number);
+      const next = new Date(Date.UTC(year, month - 1 + offset, 1));
+      const monthValue = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`;
+      try {
+        this.calendarLoading = true;
+        await this.loadDeveloperDashboard(monthValue);
+      } catch (error) {
+        console.error('Error cambiando el mes del calendario:', error);
+      } finally {
+        this.calendarLoading = false;
+      }
     },
     // Calendar methods
     async loadUserCalendar() {
@@ -562,6 +647,16 @@ export default {
       const date = new Date(dateString + 'T00:00:00');
       if (isNaN(date.getTime())) return 'N/A';
       return date.toLocaleDateString('es-ES');
+    },
+    formatShortDate(dateString) {
+      if (!dateString) return 'Sin fecha';
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return 'Sin fecha';
+      return date.toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+    },
+    getTaskDescription(taskId) {
+      const task = this.myTasks.find(item => String(item._id) === String(taskId?._id || taskId));
+      return task?.descripcion || 'Tarea asignada';
     },
     getProjectName(projectId) {
       console.log('🔍 Dashboard - getProjectName llamado con:', projectId, 'Tipo:', typeof projectId);
@@ -1418,4 +1513,35 @@ export default {
   .dashboard-workspace .user-content-grid { order: 2; width: 100%; }
   .dashboard-workspace .calendar-card { display: none !important; }
 }
+.developer-dashboard {
+  --dev-blue: #0d6efd;
+  max-width: 1660px;
+  margin: 0 auto;
+  padding: 1.5rem 2.25rem 2rem;
+  background: linear-gradient(180deg, #f4f7ff 0%, #edf3fc 100%);
+  min-height: calc(100vh - 2rem);
+  color: #101828;
+}
+.developer-hero { display: flex; justify-content: space-between; align-items: flex-start; min-height: 205px; padding: 1.5rem 1rem 0; }
+.developer-eyebrow { color: var(--dev-blue); font-weight: 800; font-size: .78rem; letter-spacing: .08em; }
+.developer-hero h1 { margin: 1rem 0 .4rem; font-size: clamp(2.2rem, 3.2vw, 3rem); letter-spacing: -.05em; }
+.developer-hero h1 span { font-size: 2rem; letter-spacing: 0; }
+.developer-hero p { margin: 0; color: #60708d; font-size: 1.05rem; }
+.profile-link { display: inline-flex; align-items: center; gap: .45rem; border: 1px solid #dce6f3; background: #fff; color: var(--dev-blue); border-radius: .75rem; padding: .7rem 1rem; font-weight: 700; box-shadow: 0 2px 8px rgba(30, 64, 175, .05); }
+.deadline-card { width: min(480px, 38%); margin: -155px 1rem 85px auto; border: 1px solid #dce4f4; border-radius: 1rem; overflow: hidden; background: #fff; box-shadow: 0 4px 14px rgba(37, 64, 120, .1); }
+.deadline-title { padding: .8rem 1.25rem; font-size: 1.05rem; font-weight: 800; background: #f3f5ff; border-bottom: 1px solid #e6eaf5; }.deadline-title i { color: var(--dev-blue); margin-right: .5rem; }.deadline-empty { padding: 1rem 1.25rem; color: #64748b; font-size: .85rem; }.deadline-row { display: flex; align-items: center; gap: .7rem; padding: .45rem 1.25rem; border-bottom: 1px solid #edf0f6; }.deadline-row:last-child { border-bottom: 0; }.deadline-name { flex: 1; font-weight: 600; }.deadline-row strong { color: #ef3030; font-size: .85rem; white-space: nowrap; }.deadline-dot { width: 11px; height: 11px; border-radius: 50%; background: #f59e0b; }.deadline-dot.priority-alta { background: #fa4a56; }
+.developer-grid { display: grid; grid-template-columns: minmax(300px, .72fr) minmax(380px, .82fr) minmax(620px, 1.55fr); gap: 1rem; align-items: stretch; }
+.developer-panel { background: rgba(255,255,255,.86); border: 1px solid #dfe6f2; border-radius: 1rem; box-shadow: 0 3px 12px rgba(30, 64, 120, .06); overflow: hidden; }.developer-panel-heading { padding: 1.25rem 1.25rem .95rem; border-bottom: 1px solid #e4e9f2; }.developer-panel-heading h2 { margin: 0; font-size: 1.15rem; }.developer-panel-heading i, .calendar-heading i { color: var(--dev-blue); margin-right: .5rem; }
+.developer-project { display: flex; align-items: center; gap: .75rem; margin: .75rem; padding: .85rem .75rem; border: 1px solid #e3e9f4; border-radius: .85rem; cursor: pointer; background: #fbfdff; }.developer-project:first-of-type { background: #e8f2ff; border-left: 3px solid var(--dev-blue); }.project-icon { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 50%; color: var(--dev-blue); background: #edf5ff; font-size: 1.2rem; }.project-body { min-width: 0; flex: 1; }.project-title-row { display: flex; align-items: center; gap: .4rem; }.project-title-row h3 { margin: 0; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.project-status-dot { width: 10px; height: 10px; border-radius: 50%; background: #10b981; flex: 0 0 auto; }.project-body p { margin: .15rem 0 .55rem; color: #65738a; font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.project-progress { height: 9px; background: #dfe7f3; border-radius: 20px; overflow: hidden; }.project-progress span { display: block; height: 100%; border-radius: inherit; background: #1677ee; }.project-percent { color: #52627d; font-size: .82rem; }
+.developer-empty { padding: 2rem 1rem; color: #64748b; text-align: center; font-size: .85rem; }.task-tabs { display: flex; gap: .35rem; padding: .65rem .75rem .45rem; border-bottom: 1px solid #e4e9f2; }.task-tabs button { border: 0; background: transparent; color: #36445c; padding: .55rem .7rem; font-weight: 700; font-size: .75rem; border-radius: 1rem; white-space: nowrap; }.task-tabs button.active { background: #087bf5; color: #fff; }.developer-task { display: flex; align-items: center; gap: .65rem; margin: .45rem .75rem; padding: .65rem .65rem; border: 1px solid #e3e9f4; border-left: 3px solid #fa4a56; border-radius: .75rem; background: #fff; }.developer-task:nth-of-type(2n) { border-left-color: #f59e0b; }.task-check { width: 20px; height: 20px; border: 2px solid #9aabc2; border-radius: .25rem; display: grid; place-items: center; flex: 0 0 auto; color: #fff; }.task-check:has(i) { background: #16a34a; border-color: #16a34a; }.developer-task-main { min-width: 0; flex: 1; }.developer-task-main h3 { margin: 0; font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.developer-task-main span { display: block; color: #087bf5; font-size: .7rem; font-weight: 700; margin-top: .2rem; }.task-date { color: #475569; font-size: .72rem; white-space: nowrap; }.task-priority { padding: .3rem .55rem; border-radius: 1rem; font-size: .7rem; font-weight: 800; }.task-priority.priority-alta { color: #e53935; background: #ffe0e2; }.task-priority.priority-media { color: #a36300; background: #ffedc7; }.task-priority.priority-baja { color: #16824b; background: #d9f5e5; }
+.calendar-panel { padding: 1rem; }.calendar-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }.calendar-heading h2 { margin: 0; font-size: 1.1rem; }.calendar-heading div { display: flex; align-items: center; gap: 1rem; }.calendar-heading button { width: 38px; height: 38px; border: 1px solid #9eacc2; border-radius: .65rem; background: #fff; color: #66758e; }.calendar-heading strong { text-transform: capitalize; white-space: nowrap; }.calendar-tabs { display: flex; gap: .25rem; margin: .75rem 0 1rem; }.calendar-tabs span { padding: .65rem 1.2rem; border-radius: 1.2rem; color: #5d6a81; cursor: pointer; font-size: .85rem; }.calendar-tabs span.active { color: var(--dev-blue); background: #e6f0ff; font-weight: 800; }.calendar-weekdays, .developer-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }.calendar-weekdays span { text-align: center; padding: .55rem; color: #4b5870; font-weight: 800; font-size: .78rem; border: 1px solid #dfe5ef; }.calendar-day { min-height: 83px; padding: .45rem; border: 1px solid #dfe5ef; background: #fff; position: relative; }.calendar-day.weekend { background: #fff9df; }.calendar-day.other-month { background: #f7f8fb; color: #aab3c1; }.calendar-day.selected-day { outline: 2px solid var(--dev-blue); outline-offset: -2px; background: #eef6ff; }.calendar-day > strong { display: block; font-size: .85rem; }.calendar-task { display: block; margin-top: .45rem; padding: .27rem .35rem; border-radius: .35rem; color: #7a3800; background: #ffe0c2; font-size: .62rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.calendar-hours { position: absolute; bottom: .35rem; left: 50%; transform: translateX(-50%); padding: .2rem .55rem; border-radius: 1rem; background: #65c94b; color: #fff; font-weight: 800; font-size: .68rem; }.developer-legend { display: flex; flex-wrap: wrap; gap: .8rem 1.2rem; align-items: center; margin-top: 1rem; padding: 1rem 1.4rem; background: rgba(255,255,255,.8); border: 1px solid #dfe6f2; border-radius: 1rem; color: #4d5c75; font-size: .76rem; }.developer-legend strong { color: #111827; font-size: .95rem; }.developer-legend i { color: var(--dev-blue); }.legend-task { color: #ef3030; font-size: 1.1rem; }.legend-hours { color: #fff; background: #65c94b; padding: .25rem .55rem; border-radius: 1rem; font-weight: 800; }.legend-unavailable, .legend-selected { width: 31px; height: 20px; border-radius: .35rem; background: #ffe1e5; }.legend-selected { background: #e3f0ff; border: 2px solid var(--dev-blue); }
+@media (max-width: 1200px) { .developer-grid { grid-template-columns: 1fr 1fr; }.calendar-panel { grid-column: 1 / -1; }.deadline-card { margin-bottom: 1rem; } }
+@media (max-width: 720px) { .developer-dashboard { padding: 1rem; }.developer-hero { min-height: auto; flex-direction: column; gap: 1rem; padding: .5rem 0 1rem; }.profile-link { align-self: stretch; justify-content: center; }.deadline-card { width: 100%; margin: 0 0 1rem; }.developer-grid { grid-template-columns: 1fr; }.calendar-panel { grid-column: auto; overflow-x: auto; }.calendar-heading { min-width: 620px; }.calendar-tabs, .developer-calendar-grid, .calendar-weekdays { min-width: 620px; }.developer-legend { gap: .5rem; }.task-date { display: none; } }
+
+/* Ajustes de separacion y jerarquia del encabezado del calendario */
+.developer-hero { min-height: 205px; }
+.profile-link { position: relative; z-index: 2; }
+.deadline-card { margin-top: -100px; position: relative; z-index: 1; }
+.calendar-heading { margin-bottom: 1.25rem; }
+@media (max-width: 720px) { .developer-hero { min-height: auto; } .deadline-card { margin: 0 0 1rem; } }
 </style>

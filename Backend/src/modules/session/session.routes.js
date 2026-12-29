@@ -38,3 +38,4 @@ router.post("/password-reset/confirm", sessionController.confirmPasswordReset);
 
 // Dashboard (info del usuario logueado)
 router.get("/dashboard", auth, requireCompleteProfile, sessionController.dashboardController);
+router.get("/developer-dashboard", auth, requireCompleteProfile, sessionController.developerDashboardController);

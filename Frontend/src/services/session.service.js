@@ -19,6 +19,11 @@ class SessionService {
   getProfile() {
     return axios.get(API_URL + '/profile');
   }
+
+  getDeveloperDashboard(month = null) {
+    const params = month ? { month } : {};
+    return axios.get(API_URL + '/developer-dashboard', { params });
+  }
 }
 
 export default new SessionService();

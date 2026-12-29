@@ -6,6 +6,10 @@ import passport from "passport";
 import jwt from "jsonwebtoken";
 import { sendEmail, isMailConfigured } from '../../utils/mailer.js';
 import User from '../users/user.model.js';
+import Project from '../projects/project.model.js';
+import Task from '../task/task.model.js';
+import Assignment from '../assignment/assignment.model.js';
+import Notification from '../notifications/notification.model.js';
 import { getProfileCompletion } from '../../utils/profileCompletion.js';
 
 // Registrar un nuevo usuario
@@ -187,6 +191,82 @@ export async function getDashboardData(user) {
     console.error("Error en getDashboardData:", err);
     throw err; // lo propaga al controller
   }
+}
+
+// Datos consolidados del espacio de trabajo de un desarrollador.
+export async function getDeveloperDashboardData(userId, month) {
+  const user = await User.findById(userId)
+    .select('_id nombre apellido email rol empresa calendario')
+    .lean();
+
+  if (!user || user.rol !== 'user') {
+    throw { status: 403, message: 'Solo los desarrolladores pueden acceder a este dashboard' };
+  }
+
+  const tasks = await Task.find({ desarrolladorAsignado: user._id })
+    .populate('proyecto', 'nombre descripcion fechaInicioEstimada fechaFinEstimada prioridad estado')
+    .sort({ fechaEstimadaFin: 1, fechaCreacion: -1 })
+    .lean();
+
+  const projectIds = [...new Set(tasks.map(task => task.proyecto?._id).filter(Boolean).map(String))];
+  const projects = await Project.find({ _id: { $in: projectIds }, empresa: user.empresa ?? null }).lean();
+  const projectById = new Map(projects.map(project => [String(project._id), project]));
+
+  const projectSummaries = projects.map(project => {
+    const projectTasks = tasks.filter(task => String(task.proyecto?._id) === String(project._id));
+    const estimated = projectTasks.reduce((total, task) => total + (Number(task.tiempoEstimadoHoras) || 0), 0);
+    const invested = projectTasks.reduce((total, task) => total + (Number(task.tiempoInvertidoHoras) || 0), 0);
+    return {
+      ...project,
+      progreso: estimated > 0 ? Math.min(100, Math.round((invested / estimated) * 100)) : 0,
+      tareasTotal: projectTasks.length,
+      tareasCompletadas: projectTasks.filter(task => task.estado === 'completada').length
+    };
+  });
+
+  const now = new Date();
+  const upcomingDeadlines = tasks
+    .filter(task => task.fechaEstimadaFin && new Date(task.fechaEstimadaFin) >= now && task.estado !== 'completada')
+    .slice(0, 5)
+    .map(task => ({ _id: task._id, descripcion: task.descripcion, fechaEstimadaFin: task.fechaEstimadaFin, prioridad: task.prioridad, estado: task.estado, proyecto: task.proyecto }));
+
+  const monthPrefix = /^\d{4}-\d{2}$/.test(month || '') ? month : `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const [year, monthNumber] = monthPrefix.split('-').map(Number);
+  const startOfMonth = new Date(Date.UTC(year, monthNumber - 1, 1));
+  const startOfNextMonth = new Date(Date.UTC(year, monthNumber, 1));
+  const calendar = (user.calendario || []).filter(entry => {
+    const date = new Date(entry.fecha);
+    return date >= startOfMonth && date < startOfNextMonth;
+  });
+  const assignments = await Assignment.find({ desarrollador: user._id, 'dias.fecha': { $gte: startOfMonth, $lt: startOfNextMonth } })
+    .select('tarea proyecto dias horasTotales').lean();
+  const calendarTasks = assignments.flatMap(assignment => assignment.dias
+    .filter(day => new Date(day.fecha) >= startOfMonth && new Date(day.fecha) < startOfNextMonth)
+    .map(day => ({ fecha: day.fecha, horasAsignadas: day.horasAsignadas, tarea: assignment.tarea, proyecto: projectById.get(String(assignment.proyecto)) || assignment.proyecto })));
+
+  const notifications = await Notification.find({ receptor: user._id, leida: false })
+    .sort({ creadaEn: -1 }).limit(5)
+    .select('_id tipo titulo mensaje creadaEn proyecto tarea').lean();
+
+  return {
+    usuario: user,
+    proyectos: projectSummaries,
+    tareas: {
+      todas: tasks,
+      pendientes: tasks.filter(task => task.estado === 'pendiente'),
+      enProgreso: tasks.filter(task => task.estado === 'en curso'),
+      completadas: tasks.filter(task => task.estado === 'completada')
+    },
+    proximosVencimientos: upcomingDeadlines,
+    calendario: { mes: monthPrefix, disponibilidad: calendar, tareas: calendarTasks },
+    notificaciones: notifications,
+    resumen: {
+      proyectosAsignados: projectSummaries.length,
+      tareasPendientes: tasks.filter(task => !['completada', 'cancelada'].includes(task.estado)).length,
+      tareasCompletadas: tasks.filter(task => task.estado === 'completada').length,
+      horasTrabajadas: tasks.reduce((total, task) => total + (Number(task.tiempoInvertidoHoras) || 0), 0)
+    }
+  };
 }
 
 

@@ -108,6 +108,15 @@ export async function dashboardController(req, res) {
   }
 }
 
+export async function developerDashboardController(req, res) {
+  try {
+    const payload = await sessionService.getDeveloperDashboardData(req.user._id, req.query.month);
+    return res.json({ status: 'ok', payload });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || 'Error obteniendo dashboard del desarrollador' });
+  }
+}
+
 // Google OAuth - Iniciar login con Google
 export const googleAuth = (req, res, next) => {
   sessionService.googleAuth()(req, res, next);
