@@ -144,20 +144,26 @@
           <button type="button" class="dashboard-modal-close" aria-label="Cerrar" @click="closeTaskDetail"><i class="bi bi-x-lg"></i></button>
         </div>
         <div class="dashboard-modal-body">
-          <h3>{{ selectedDashboardTask.descripcion }}</h3>
-          <p class="dashboard-modal-project"><i class="bi bi-folder2"></i> {{ getProjectName(selectedDashboardTask.proyecto) }}</p>
-          <div class="dashboard-task-detail-grid">
-            <div><span>Estado</span><strong>{{ getTaskStatusText(selectedDashboardTask.estado) }}</strong></div>
-            <div><span>Prioridad</span><strong>{{ getTaskPriorityText(selectedDashboardTask.prioridad) }}</strong></div>
-            <div><span>Dificultad</span><strong>{{ selectedDashboardTask.nivelDificultad || 3 }}/5</strong></div>
-            <div><span>Horas estimadas</span><strong>{{ selectedDashboardTask.tiempoEstimadoHoras || 0 }}h</strong></div>
-            <div><span>Inicio estimado</span><strong>{{ formatDate(selectedDashboardTask.fechaEstimadaInicio) }}</strong></div>
-            <div><span>Fin estimado</span><strong>{{ formatDate(selectedDashboardTask.fechaEstimadaFin) }}</strong></div>
+          <div class="dashboard-task-actions">
+            <button v-if="['pendiente', 'pausada'].includes(selectedDashboardTask.estado)" type="button" class="dashboard-task-action start" :disabled="taskActionBusy" @click="startDashboardTask">
+              <i class="bi bi-play-fill"></i>{{ selectedDashboardTask.estado === 'pausada' ? 'Reanudar' : 'Iniciar' }} tarea
+            </button>
+            <button v-if="selectedDashboardTask.estado === 'en curso'" type="button" class="dashboard-task-action pause" :disabled="taskActionBusy" @click="pauseDashboardTask">
+              <i class="bi bi-pause-fill"></i>Pausar tarea
+            </button>
+            <button v-if="selectedDashboardTask.estado === 'en curso'" type="button" class="dashboard-task-action complete" :disabled="taskActionBusy" @click="completeDashboardTask">
+              <i class="bi bi-check-circle"></i>Completar tarea
+            </button>
+            <span v-if="taskActionBusy" class="dashboard-task-action-status">Guardando...</span>
           </div>
-          <div v-if="selectedDashboardTask.habilidadesRequeridas?.length" class="dashboard-task-skills">
-            <span>Habilidades requeridas</span>
-            <div><span v-for="skill in selectedDashboardTask.habilidadesRequeridas" :key="skill" class="dashboard-skill">{{ skill }}</span></div>
-          </div>
+          <p v-if="taskActionError" class="dashboard-task-action-error" role="alert">{{ taskActionError }}</p>
+          <TaskDetails
+            :task="selectedDashboardTask"
+            :project-name="getProjectName(selectedDashboardTask.proyecto)"
+            :developer-name="currentUser?.nombre || 'Vos'"
+            :can-edit-time="true"
+            @time-updated="handleTaskTimeUpdated"
+          />
         </div>
       </section>
     </div>
@@ -360,9 +366,12 @@ import UserService from '@/services/user.service.js';
 import AuthService from '@/services/auth.service.js';
 import SessionService from '@/services/session.service.js';
 import StatsService from '@/services/stats.service.js';
+import TaskService from '@/services/task.service.js';
+import TaskDetails from '@/components/TaskDetails.vue';
 
 export default {
   name: 'DashboardView',
+  components: { TaskDetails },
   data() {
     return {
       // Admin data
@@ -384,6 +393,8 @@ export default {
       selectedTaskTab: 'pendientes',
       selectedDashboardTask: null,
       selectedCalendarDay: null,
+      taskActionBusy: false,
+      taskActionError: '',
       weekDays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
       
       // Calendar data
@@ -703,9 +714,10 @@ export default {
     // Utility methods
     formatDate(dateString) {
       if (!dateString) return 'N/A';
-      const date = new Date(dateString + 'T00:00:00');
-      if (isNaN(date.getTime())) return 'N/A';
-      return date.toLocaleDateString('es-ES');
+      const datePart = String(dateString).split('T')[0];
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+      if (!match) return 'N/A';
+      return `${match[3]}/${match[2]}/${match[1]}`;
     },
     formatShortDate(dateString) {
       if (!dateString) return 'Sin fecha';
@@ -719,9 +731,11 @@ export default {
     },
     openTaskDetail(task) {
       this.selectedDashboardTask = task;
+      this.taskActionError = '';
     },
     closeTaskDetail() {
       this.selectedDashboardTask = null;
+      this.taskActionError = '';
     },
     openCalendarDay(day) {
       this.selectedCalendarDay = day;
@@ -735,6 +749,43 @@ export default {
         this.selectedCalendarDay = null;
         this.openTaskDetail(task);
       }
+    },
+    async refreshSelectedDashboardTask() {
+      const taskId = this.selectedDashboardTask?._id;
+      await this.loadDeveloperDashboard(this.calendarMonth);
+      this.selectedDashboardTask = this.myTasks.find(task => String(task._id) === String(taskId)) || null;
+    },
+    async runDashboardTaskAction(action) {
+      if (!this.selectedDashboardTask?._id || this.taskActionBusy) return;
+      this.taskActionBusy = true;
+      this.taskActionError = '';
+      try {
+        const taskId = this.selectedDashboardTask._id;
+        if (action === 'iniciar') {
+          await TaskService.iniciarTarea(taskId);
+        } else if (action === 'pausar') {
+          await TaskService.pausarTarea(taskId, this.currentUser._id);
+        } else {
+          await TaskService.completarTarea(taskId, this.currentUser._id);
+        }
+        await this.refreshSelectedDashboardTask();
+      } catch (error) {
+        this.taskActionError = error.response?.data?.error || error.message || 'No se pudo actualizar la tarea.';
+      } finally {
+        this.taskActionBusy = false;
+      }
+    },
+    startDashboardTask() {
+      return this.runDashboardTaskAction('iniciar');
+    },
+    pauseDashboardTask() {
+      return this.runDashboardTaskAction('pausar');
+    },
+    completeDashboardTask() {
+      return this.runDashboardTaskAction('completar');
+    },
+    handleTaskTimeUpdated() {
+      return this.refreshSelectedDashboardTask();
     },
     getProjectName(projectId) {
       console.log('🔍 Dashboard - getProjectName llamado con:', projectId, 'Tipo:', typeof projectId);
@@ -1632,6 +1683,14 @@ export default {
 .dashboard-modal-close { width: 2.1rem; height: 2.1rem; border: 0; border-radius: .5rem; background: #f1f5f9; color: #52647d; }
 .dashboard-modal-close:hover { background: #e2e8f0; }
 .dashboard-modal-body { padding: 1.35rem; }
+.dashboard-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-bottom: 1rem; }
+.dashboard-task-action { display: inline-flex; align-items: center; gap: .35rem; padding: .55rem .75rem; border: 1px solid transparent; border-radius: .5rem; font-size: .78rem; font-weight: 700; cursor: pointer; }
+.dashboard-task-action:disabled { opacity: .6; cursor: wait; }
+.dashboard-task-action.start { color: #176b42; background: #e6f6ed; border-color: #b9e5ca; }
+.dashboard-task-action.pause { color: #8a5a00; background: #fff4d9; border-color: #f4d58d; }
+.dashboard-task-action.complete { color: #176b42; background: #d9f5e5; border-color: #a8e0bd; }
+.dashboard-task-action-status { color: #64748b; font-size: .75rem; }
+.dashboard-task-action-error { margin: 0 0 1rem; padding: .65rem .8rem; border-radius: .5rem; background: #fff0ef; color: #a23e34; font-size: .78rem; }
 .dashboard-modal-body h3 { margin: 0 0 .45rem; color: #172033; font-size: 1.2rem; }
 .dashboard-modal-project { margin: 0 0 1.2rem; color: #087bf5; font-size: .82rem; font-weight: 700; }
 .dashboard-task-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }

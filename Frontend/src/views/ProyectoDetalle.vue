@@ -19,7 +19,7 @@
           </div>
         </div>
       </div>
-      <div class="project-actions">
+      <div v-if="isAdmin" class="project-actions">
         <button 
           v-if="project?.status === 'Pendiente'" 
           class="btn btn-success me-2" 
@@ -156,14 +156,14 @@
                 <i class="bi bi-stars me-1"></i>
                 Generar tareas con IA
               </button>
-              <button 
+              <button v-if="isAdmin"
                 class="btn btn-success me-2" 
                 @click="openAssignmentTypeModal"
               >
                 <i class="bi bi-robot me-1"></i>
                 Asignación Automática
               </button>
-              <button class="btn btn-primary btn-sm" @click="showAddTaskModal = true">
+              <button v-if="isAdmin" class="btn btn-primary btn-sm" @click="showAddTaskModal = true">
                 <i class="bi bi-plus-circle me-1"></i>
                 Nueva Tarea
               </button>
@@ -181,7 +181,7 @@
           <div v-if="projectTasks.length === 0" class="no-tasks">
             <i class="bi bi-clipboard-x fs-1 text-muted"></i>
             <p>No hay tareas asignadas a este proyecto.</p>
-            <button class="btn btn-primary" @click="showAddTaskModal = true">
+            <button v-if="isAdmin" class="btn btn-primary" @click="showAddTaskModal = true">
               Crear Primera Tarea
             </button>
           </div>
@@ -197,7 +197,7 @@
                   <th>Dificultad</th>
                   <th>Plazo</th>
                   <th>Habilidades</th>
-                  <th>Acciones</th>
+                  <th v-if="isAdmin">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -241,7 +241,7 @@
                     </span>
                     <span v-else class="text-muted">-</span>
                   </td>
-                  <td>
+                  <td v-if="isAdmin">
                     <div class="task-actions">
                       <button class="btn btn-sm btn-outline-info me-1" @click="viewTask(task)" title="Ver detalles">
                         <i class="bi bi-eye"></i>
@@ -609,7 +609,7 @@
     </div>
 
     <!-- Modal para Agregar Tarea -->
-    <div v-if="showAddTaskModal" class="modal-overlay" @click="showAddTaskModal = false">
+    <div v-if="showAddTaskModal && isAdmin" class="modal-overlay" @click="showAddTaskModal = false">
       <div class="modal-content" @click.stop>
         <div class="modal-header">
           <h5>{{ isEditing ? 'Editar Tarea' : 'Agregar Nueva Tarea' }}</h5>
@@ -846,7 +846,7 @@
     </div>
 
     <!-- Modal para Seleccionar Tipo de Asignación Automática -->
-    <div v-if="showAssignmentTypeModal" class="modal-overlay" @click="closeAssignmentTypeModal">
+    <div v-if="showAssignmentTypeModal && isAdmin" class="modal-overlay" @click="closeAssignmentTypeModal">
       <div class="modal-content assignment-type-modal" @click.stop>
         <div class="modal-header">
           <h5>
@@ -1992,6 +1992,7 @@ export default {
       await this.loadProjectTasks();
     },
     async improveTaskDescription() {
+      if (!this.isAdmin) return;
       this.taskDescriptionError = '';
       this.taskDescriptionProposal = null;
       const original = this.newTask.descripcion;
@@ -2047,6 +2048,7 @@ export default {
     },
     
     async createTask() {
+      if (!this.isAdmin) return;
       try {
         // Validaciones básicas
         if (!this.newTask.descripcion.trim()) {
@@ -2235,6 +2237,7 @@ export default {
     
     // Editar tarea
     editTask(task) {
+      if (!this.isAdmin) return;
       // Pre-poblar el formulario con los datos de la tarea
       this.newTask = {
         descripcion: task.descripcion,
@@ -2261,6 +2264,7 @@ export default {
     
     // Eliminar tarea
     async deleteTask(task) {
+      if (!this.isAdmin) return;
       if (confirm('¿Está seguro de que desea eliminar esta tarea?')) {
         try {
           await TaskService.deleteTask(task._id);
@@ -2297,6 +2301,7 @@ export default {
     
     // Agregar habilidad
     addSkill() {
+      if (!this.isAdmin) return;
       const skill = this.skillInput.trim();
       if (skill && !this.newTask.habilidadesRequeridas.includes(skill)) {
         this.newTask.habilidadesRequeridas.push(skill);
@@ -2306,6 +2311,7 @@ export default {
     
     // Agregar habilidad desde la lista disponible
     addSkillFromList(skill) {
+      if (!this.isAdmin) return;
       if (!this.newTask.habilidadesRequeridas.includes(skill)) {
         this.newTask.habilidadesRequeridas.push(skill);
       }
@@ -2313,6 +2319,7 @@ export default {
     
     // Remover habilidad
     removeSkill(index) {
+      if (!this.isAdmin) return;
       this.newTask.habilidadesRequeridas.splice(index, 1);
     },
     
@@ -2344,6 +2351,7 @@ export default {
 
     // Métodos para el tab de asignaciones
     async runAutoAssignment() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       console.log('🔍 ProyectoDetalle - Iniciando asignación automática para proyecto:', projectId);
       
@@ -2423,6 +2431,7 @@ export default {
 
     // Métodos para el modal de selección de tipo de asignación
     async openAssignmentTypeModal() {
+      if (!this.isAdmin) return;
       this.selectedAssignmentType = null;
       this.previewData = null;
       this.isLoadingPreview = false;
@@ -2454,6 +2463,7 @@ export default {
     },
 
     selectAssignmentType(type) {
+      if (!this.isAdmin) return;
       this.selectedAssignmentType = type;
       // Al seleccionar un tipo, preparar los datos para confirmar directamente
       // usando los datos que ya tenemos de la tabla comparativa
@@ -2893,6 +2903,7 @@ export default {
       return (data.desarrolladoresCandidatos || []).find(dev => dev._id === this.manualAssignments[tareaId]?.desarrolladorId);
     },
     changeManualDate(tareaId, input) {
+      if (!this.isAdmin) return;
       const previous = this.manualAssignments[tareaId]?.fechaFinPropuesta || (this.candidatesData[tareaId].tarea.fechaEstimadaFin || '').slice(0, 10);
       const original = (this.candidatesData[tareaId].tarea.fechaEstimadaFin || '').slice(0, 10);
       const finProyecto = (this.project?.endDate || '').slice(0, 10);
@@ -2904,6 +2915,7 @@ export default {
     },
     // Solo guarda la selección, la validación se hará después al verificar disponibilidad
     assignDeveloperManually(tareaId, desarrolladorId, selector) {
+      if (!this.isAdmin) return;
       if (!tareaId) {
         return; // Si no hay tareaId, no hacer nada (puede ser que se esté limpiando el select)
       }
@@ -2985,6 +2997,7 @@ export default {
     
     // Verificar disponibilidad y aplicar asignaciones manuales
     async proceedToComparisonTable() {
+      if (!this.isAdmin) return;
       this.isConfirming = true;
       
       try {
@@ -3795,6 +3808,7 @@ export default {
 
     // Generar previsualización
     async generatePreview() {
+      if (!this.isAdmin) return;
       if (!this.selectedAssignmentType) {
         alert('Por favor selecciona un tipo de asignación');
         return;
@@ -3994,6 +4008,7 @@ export default {
 
     // Confirmar y guardar asignaciones
     async confirmAssignment() {
+      if (!this.isAdmin) return;
       if (!this.previewData || !this.selectedAssignmentType) {
         return;
       }
@@ -4124,6 +4139,7 @@ export default {
     },
 
     async runAvailabilityBasedAssignment() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       console.log('🔍 ProyectoDetalle - Iniciando asignación por disponibilidad y habilidades para proyecto:', projectId);
       
@@ -4156,6 +4172,7 @@ export default {
     },
 
     async runCostBasedAssignment() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       console.log('🔍 ProyectoDetalle - Iniciando asignación por costo para proyecto:', projectId);
       
@@ -4188,6 +4205,7 @@ export default {
     },
 
     async runTimeBasedAssignment() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       console.log('🔍 ProyectoDetalle - Iniciando asignación por tiempo para proyecto:', projectId);
       
@@ -4241,6 +4259,7 @@ export default {
     },
 
     async runQualityBasedAssignment() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       console.log('🔍 ProyectoDetalle - Iniciando asignación por calidad para proyecto:', projectId);
       
@@ -4450,6 +4469,7 @@ export default {
     },
 
     async diagnosticarProblemaAsignacion() {
+      if (!this.isAdmin) return;
       const projectId = this.$route.params.id;
       
       try {
@@ -4573,6 +4593,7 @@ ${developers.length === 0 ? `
     },
 
     async switchToAssignmentsTab() {
+      if (!this.isAdmin) return;
       if (!this.isAdmin) return;
       this.activeTab = 'asignaciones';
       // Cargar asignaciones primero para que estén disponibles si necesitamos construir el resumen desde ellas
@@ -4947,6 +4968,7 @@ ${developers.length === 0 ? `
     
     async updateAssignment() {
       if (!this.isAdmin) return;
+      if (!this.isAdmin) return;
       if (!this.selectedAssignmentForEdit || !this.assignmentForm.newDeveloperId) {
         alert('Por favor selecciona un nuevo desarrollador');
         return;
@@ -4986,6 +5008,7 @@ ${developers.length === 0 ? `
     
     // Métodos para iniciar, pausar y finalizar proyecto
     async iniciarProyecto() {
+      if (!this.isAdmin) return;
       if (!this.project?._id) return;
       
       if (window.confirm('¿Estás seguro de que quieres iniciar este proyecto?')) {
@@ -5007,6 +5030,7 @@ ${developers.length === 0 ? `
     },
     
     async pausarProyecto() {
+      if (!this.isAdmin) return;
       if (!this.project?._id) return;
       
       if (window.confirm('¿Estás seguro de que quieres pausar este proyecto?')) {
@@ -5023,6 +5047,7 @@ ${developers.length === 0 ? `
     },
     
     async finalizarProyecto() {
+      if (!this.isAdmin) return;
       if (!this.project?._id) return;
       
       if (window.confirm('¿Estás seguro de que quieres finalizar este proyecto?')) {
