@@ -148,6 +148,14 @@
           <div class="tasks-header">
             <h3>Tareas del Proyecto</h3>
             <div class="tasks-actions">
+              <button
+                v-if="isAdmin && projectTasks.length === 0"
+                class="btn btn-outline-primary btn-sm me-2"
+                @click="showTasksAI = true"
+              >
+                <i class="bi bi-stars me-1"></i>
+                Generar tareas con IA
+              </button>
               <button 
                 class="btn btn-success me-2" 
                 @click="openAssignmentTypeModal"
@@ -161,6 +169,14 @@
               </button>
             </div>
           </div>
+
+          <ProjectTasksAI
+            v-if="showTasksAI && isAdmin && project"
+            :key="`${project._id}-tasks-ai`"
+            :project="project"
+            @close="showTasksAI = false"
+            @confirmed="handleTasksAIConfirmed"
+          />
           
           <div v-if="projectTasks.length === 0" class="no-tasks">
             <i class="bi bi-clipboard-x fs-1 text-muted"></i>
@@ -1744,10 +1760,14 @@ import AssignmentService from '@/services/assignment.service.js';
 import UserService from '@/services/user.service.js';
 import ValidationService from '@/services/validation.service.js';
 import AuthService from '@/services/auth.service.js';
+import ProjectTasksAI from '@/components/ProjectTasksAI.vue';
 import { Modal } from 'bootstrap';
 
 export default {
   name: 'ProyectoDetalleView',
+  components: {
+    ProjectTasksAI
+  },
   data() {
     return {
       project: null,
@@ -1758,6 +1778,7 @@ export default {
       projectTasks: [],
       activeTab: 'descripcion',
       showAddTaskModal: false,
+      showTasksAI: false,
       isEditing: false,
       newTask: {
         descripcion: '',
@@ -1965,6 +1986,11 @@ export default {
     this.initializeModals();
   },
   methods: {
+    async handleTasksAIConfirmed() {
+      this.showTasksAI = false;
+      await this.loadProject();
+      await this.loadProjectTasks();
+    },
     async improveTaskDescription() {
       this.taskDescriptionError = '';
       this.taskDescriptionProposal = null;

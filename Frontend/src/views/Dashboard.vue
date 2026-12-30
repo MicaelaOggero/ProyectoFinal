@@ -112,16 +112,73 @@
           <div class="developer-panel-heading"><h2><i class="bi bi-list-task"></i> Mis Tareas</h2></div>
           <div class="task-tabs"><button :class="{ active: selectedTaskTab === 'pendientes' }" @click="selectedTaskTab = 'pendientes'">Pendientes ({{ pendingTasks.length }})</button><button :class="{ active: selectedTaskTab === 'enProgreso' }" @click="selectedTaskTab = 'enProgreso'">En progreso ({{ inProgressTasks.length }})</button><button :class="{ active: selectedTaskTab === 'completadas' }" @click="selectedTaskTab = 'completadas'">Completadas ({{ completedTasksCount }})</button></div>
           <div v-if="visibleDeveloperTasks.length === 0" class="developer-empty">No hay tareas en esta categoría.</div>
-          <div v-for="task in visibleDeveloperTasks.slice(0, 6)" :key="task._id" class="developer-task"><span class="task-check"><i v-if="task.estado === 'completada'" class="bi bi-check"></i></span><div class="developer-task-main"><h3>{{ task.descripcion }}</h3><span>{{ getProjectName(task.proyecto) }}</span></div><span class="task-date"><i class="bi bi-calendar3"></i> {{ formatShortDate(task.fechaEstimadaFin) }}</span><span class="task-priority" :class="`priority-${task.prioridad}`">{{ getTaskPriorityText(task.prioridad) }}</span></div>
+          <div
+            v-for="task in visibleDeveloperTasks.slice(0, 6)"
+            :key="task._id"
+            class="developer-task developer-task-clickable"
+            role="button"
+            tabindex="0"
+            @click="openTaskDetail(task)"
+            @keydown.enter="openTaskDetail(task)"
+          >
+            <span class="task-check"><i v-if="task.estado === 'completada'" class="bi bi-check"></i></span>
+            <div class="developer-task-main"><h3>{{ task.descripcion }}</h3><span>{{ getProjectName(task.proyecto) }}</span></div>
+            <span class="task-date"><i class="bi bi-calendar3"></i> {{ formatShortDate(task.fechaEstimadaFin) }}</span>
+            <span class="task-priority" :class="`priority-${task.prioridad}`">{{ getTaskPriorityText(task.prioridad) }}</span>
+          </div>
         </section>
 
         <section class="developer-panel calendar-panel">
           <div class="calendar-heading"><h2><i class="bi bi-calendar3"></i> Calendario</h2><div><button @click="changeCalendarMonth(-1)"><i class="bi bi-chevron-left"></i></button><strong>{{ calendarMonthLabel }}</strong><button @click="changeCalendarMonth(1)"><i class="bi bi-chevron-right"></i></button></div></div>
           <div class="calendar-weekdays"><span v-for="day in weekDays" :key="day">{{ day }}</span></div>
-          <div class="developer-calendar-grid"><div v-for="day in developerCalendarDays" :key="day.date" class="calendar-day" :class="{ 'other-month': !day.isCurrentMonth, 'selected-day': day.isToday, weekend: day.isWeekend }"><strong>{{ day.dayNumber }}</strong><span v-for="task in day.tasks.slice(0, 1)" :key="task.tarea" class="calendar-task">⚑ {{ task.descripcion }}</span><span v-if="day.hoursAvailable > 0" class="calendar-hours">{{ day.hoursAvailable }}h</span></div></div>
+          <div class="developer-calendar-grid"><div v-for="day in developerCalendarDays" :key="day.date" class="calendar-day calendar-day-clickable" :class="{ 'other-month': !day.isCurrentMonth, 'selected-day': day.isToday, weekend: day.isWeekend }" role="button" tabindex="0" @click="openCalendarDay(day)" @keydown.enter="openCalendarDay(day)"><strong>{{ day.dayNumber }}</strong><span v-for="task in day.tasks.slice(0, 1)" :key="task.tarea" class="calendar-task">⚑ {{ task.descripcion }}</span><span v-if="day.hoursAvailable > 0" class="calendar-hours">{{ day.hoursAvailable }}h</span></div></div>
         </section>
       </div>
       <div class="developer-legend"><strong>Leyenda</strong><span><i class="bi bi-folder2"></i> Proyecto</span><span class="legend-task">⚑</span><span>Tarea (con plazo)</span><span class="legend-hours">8h</span><span>Horas disponibles</span><span class="legend-unavailable"></span><span>Día sin disponibilidad</span><span class="legend-selected"></span><span>Día seleccionado</span></div>
+    </div>
+
+    <div v-if="selectedDashboardTask" class="dashboard-modal-backdrop" @click.self="closeTaskDetail">
+      <section class="dashboard-modal" role="dialog" aria-modal="true" aria-labelledby="task-detail-title">
+        <div class="dashboard-modal-header">
+          <h2 id="task-detail-title">Detalle de la tarea</h2>
+          <button type="button" class="dashboard-modal-close" aria-label="Cerrar" @click="closeTaskDetail"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="dashboard-modal-body">
+          <h3>{{ selectedDashboardTask.descripcion }}</h3>
+          <p class="dashboard-modal-project"><i class="bi bi-folder2"></i> {{ getProjectName(selectedDashboardTask.proyecto) }}</p>
+          <div class="dashboard-task-detail-grid">
+            <div><span>Estado</span><strong>{{ getTaskStatusText(selectedDashboardTask.estado) }}</strong></div>
+            <div><span>Prioridad</span><strong>{{ getTaskPriorityText(selectedDashboardTask.prioridad) }}</strong></div>
+            <div><span>Dificultad</span><strong>{{ selectedDashboardTask.nivelDificultad || 3 }}/5</strong></div>
+            <div><span>Horas estimadas</span><strong>{{ selectedDashboardTask.tiempoEstimadoHoras || 0 }}h</strong></div>
+            <div><span>Inicio estimado</span><strong>{{ formatDate(selectedDashboardTask.fechaEstimadaInicio) }}</strong></div>
+            <div><span>Fin estimado</span><strong>{{ formatDate(selectedDashboardTask.fechaEstimadaFin) }}</strong></div>
+          </div>
+          <div v-if="selectedDashboardTask.habilidadesRequeridas?.length" class="dashboard-task-skills">
+            <span>Habilidades requeridas</span>
+            <div><span v-for="skill in selectedDashboardTask.habilidadesRequeridas" :key="skill" class="dashboard-skill">{{ skill }}</span></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div v-if="selectedCalendarDay" class="dashboard-modal-backdrop" @click.self="closeCalendarDay">
+      <section class="dashboard-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-day-title">
+        <div class="dashboard-modal-header">
+          <h2 id="calendar-day-title">{{ formatDate(selectedCalendarDay.date) }}</h2>
+          <button type="button" class="dashboard-modal-close" aria-label="Cerrar" @click="closeCalendarDay"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="dashboard-modal-body">
+          <div class="calendar-day-summary"><strong>{{ selectedCalendarDay.tasks.length }}</strong><span>{{ selectedCalendarDay.tasks.length === 1 ? 'tarea asignada' : 'tareas asignadas' }}</span><strong>{{ selectedCalendarDay.tasks.reduce((total, task) => total + (Number(task.horasAsignadas) || 0), 0) }}h</strong><span>horas asignadas</span></div>
+          <div v-if="selectedCalendarDay.tasks.length === 0" class="developer-empty">No hay tareas asignadas para este día.</div>
+          <div v-else class="calendar-day-task-list">
+            <button v-for="task in selectedCalendarDay.tasks" :key="`${task.tarea}-${task.fecha}`" type="button" class="calendar-day-task-row" @click="openTaskDetailById(task.tarea)">
+              <span><strong>{{ task.descripcion }}</strong><small>{{ getProjectName(task.proyecto) }}</small></span>
+              <b>{{ Number(task.horasAsignadas) || 0 }}h</b>
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <!-- Legacy developer layout kept unreachable while the new dashboard is active -->
@@ -284,7 +341,7 @@
     </div>
 
     <!-- No User State -->
-    <div v-else class="no-user-container">
+    <div v-if="!isLoading && !currentUser" class="no-user-container">
       <div class="no-user-content">
         <i class="bi bi-person-x"></i>
         <h2>No estás autenticado</h2>
@@ -325,6 +382,8 @@ export default {
       calendarTasks: [],
       calendarMonth: '',
       selectedTaskTab: 'pendientes',
+      selectedDashboardTask: null,
+      selectedCalendarDay: null,
       weekDays: ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'],
       
       // Calendar data
@@ -657,6 +716,25 @@ export default {
     getTaskDescription(taskId) {
       const task = this.myTasks.find(item => String(item._id) === String(taskId?._id || taskId));
       return task?.descripcion || 'Tarea asignada';
+    },
+    openTaskDetail(task) {
+      this.selectedDashboardTask = task;
+    },
+    closeTaskDetail() {
+      this.selectedDashboardTask = null;
+    },
+    openCalendarDay(day) {
+      this.selectedCalendarDay = day;
+    },
+    closeCalendarDay() {
+      this.selectedCalendarDay = null;
+    },
+    openTaskDetailById(taskId) {
+      const task = this.myTasks.find(item => String(item._id) === String(taskId?._id || taskId));
+      if (task) {
+        this.selectedCalendarDay = null;
+        this.openTaskDetail(task);
+      }
     },
     getProjectName(projectId) {
       console.log('🔍 Dashboard - getProjectName llamado con:', projectId, 'Tipo:', typeof projectId);
@@ -1543,5 +1621,35 @@ export default {
 .profile-link { position: relative; z-index: 2; }
 .deadline-card { margin-top: -100px; position: relative; z-index: 1; }
 .calendar-heading { margin-bottom: 1.25rem; }
+
+.developer-task-clickable, .calendar-day-clickable { cursor: pointer; }
+.developer-task-clickable:hover { border-color: #8dbbfa; box-shadow: 0 3px 10px rgba(13, 110, 253, .12); transform: translateY(-1px); }
+.developer-task-clickable:focus-visible, .calendar-day-clickable:focus-visible, .calendar-day-task-row:focus-visible { outline: 3px solid #84b8ff; outline-offset: 2px; }
+.dashboard-modal-backdrop { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(15, 23, 42, .52); }
+.dashboard-modal { width: min(100%, 620px); max-height: min(90vh, 720px); overflow-y: auto; background: #fff; border: 1px solid #dfe6f2; border-radius: 1rem; box-shadow: 0 18px 55px rgba(15, 23, 42, .25); }
+.dashboard-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.35rem; border-bottom: 1px solid #e5eaf2; }
+.dashboard-modal-header h2 { margin: 0; font-size: 1.1rem; color: #172033; }
+.dashboard-modal-close { width: 2.1rem; height: 2.1rem; border: 0; border-radius: .5rem; background: #f1f5f9; color: #52647d; }
+.dashboard-modal-close:hover { background: #e2e8f0; }
+.dashboard-modal-body { padding: 1.35rem; }
+.dashboard-modal-body h3 { margin: 0 0 .45rem; color: #172033; font-size: 1.2rem; }
+.dashboard-modal-project { margin: 0 0 1.2rem; color: #087bf5; font-size: .82rem; font-weight: 700; }
+.dashboard-task-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.dashboard-task-detail-grid > div { padding: .75rem; border: 1px solid #e5eaf2; border-radius: .6rem; background: #f8fafc; }
+.dashboard-task-detail-grid span, .dashboard-task-skills > span { display: block; color: #64748b; font-size: .72rem; font-weight: 700; }
+.dashboard-task-detail-grid strong { display: block; margin-top: .25rem; color: #172033; font-size: .84rem; }
+.dashboard-task-skills { margin-top: 1rem; }
+.dashboard-task-skills > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+.dashboard-skill { padding: .3rem .55rem; border-radius: 1rem; background: #e6f0ff; color: #087bf5; font-size: .72rem; font-weight: 700; }
+.calendar-day-summary { display: grid; grid-template-columns: auto 1fr auto 1fr; align-items: center; gap: .35rem .65rem; margin-bottom: 1rem; padding: .85rem; border-radius: .65rem; background: #eef6ff; color: #52647d; font-size: .78rem; }
+.calendar-day-summary strong { color: #087bf5; font-size: 1.15rem; }
+.calendar-day-task-list { display: grid; gap: .6rem; }
+.calendar-day-task-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: .8rem; border: 1px solid #e3e9f4; border-radius: .65rem; background: #fff; text-align: left; }
+.calendar-day-task-row:hover { border-color: #8dbbfa; background: #f8fbff; }
+.calendar-day-task-row span { min-width: 0; }
+.calendar-day-task-row strong, .calendar-day-task-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-day-task-row strong { color: #172033; font-size: .83rem; }
+.calendar-day-task-row small { margin-top: .2rem; color: #087bf5; font-size: .72rem; }
+.calendar-day-task-row b { flex: 0 0 auto; padding: .3rem .55rem; border-radius: 1rem; background: #65c94b; color: #fff; font-size: .75rem; }
 @media (max-width: 720px) { .developer-hero { min-height: auto; } .deadline-card { margin: 0 0 1rem; } }
 </style>

@@ -26,8 +26,6 @@
         <button type="button" class="btn-close" @click="clearAlert" aria-label="Cerrar"></button>
       </div>
 
-      <ProjectTasksAI v-if="aiProject && isUserAdmin" :key="aiProject._id" :project="aiProject" @close="aiProject = null" @confirmed="handleTasksConfirmed" />
-
       <!-- Carga -->
       <div v-if="loading" class="text-center py-5 proyectos-panel">
         <div class="spinner-border text-primary" role="status">
@@ -157,7 +155,6 @@
               </div>
             </div>
             <div class="project-card-actions d-flex flex-shrink-0 align-items-start gap-2">
-              <button v-if="isUserAdmin && project.generarTareasConIA && !project.tareasGeneradasConIA" type="button" class="btn btn-outline-primary btn-sm" :disabled="!!aiProject" @click="aiProject = project">Generar tareas con IA</button>
               <router-link
                 :to="{ name: 'ProyectoDetalle', params: { id: project._id } }"
                 class="btn btn-outline-primary btn-sm btn-view"
@@ -318,18 +315,15 @@ import ProjectService from '@/services/project.service.js';
 import AuthService from '@/services/auth.service.js';
 import TaskService from '@/services/task.service.js';
 import LoginModal from '@/components/LoginModal.vue';
-import ProjectTasksAI from '@/components/ProjectTasksAI.vue';
 
 export default {
   name: 'ProyectosView',
   components: {
-    LoginModal,
-    ProjectTasksAI
+    LoginModal
   },
   data() {
     return {
       modalInstance: null,
-      aiProject: null,
       savingProject: false,
       isEditMode: false,
       projects: [],
@@ -598,11 +592,6 @@ export default {
       if (this.savingProject) return;
       this.modalInstance.hide();
     },
-    async handleTasksConfirmed() {
-      this.aiProject = null;
-      await this.loadProjects();
-      this.showAlert('Tareas guardadas correctamente. Quedaron pendientes y sin desarrollador asignado.', 'alert-success');
-    },
     async saveProject() {
       if (this.savingProject) return;
       if (!this.isEditMode && this.editableProject.generarTareasConIA && !this.editableProject.description?.trim()) {
@@ -674,10 +663,10 @@ export default {
           this.showAlert('Proyecto actualizado correctamente', 'alert-success');
         } else {
           const response = await ProjectService.createProject(projectData);
+          const created = response.data?.proyecto;
           if (projectData.generarTareasConIA) {
-            const created = response.data?.proyecto;
             if (created?._id) {
-              this.aiProject = { ...projectData, _id: created._id };
+              this.$router.push({ name: 'ProyectoDetalle', params: { id: created._id } });
             } else {
               this.showAlert('Proyecto creado, pero no se recibió su identificador para generar las tareas. Revisá el listado de proyectos.', 'alert-warning');
             }
