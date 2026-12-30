@@ -17,6 +17,8 @@ import Task from "../task/task.model.js";
 import { actualizarRendimientoDesarrollador } from "../users/user.service.js";
 import Notification from "../notifications/notification.model.js";
 import Company from '../companies/company.model.js';
+import Asignacion from '../assignment/assignment.model.js';
+import SimulationAssignment from '../simulationAssignment/simulationAssignment.model.js';
 
 async function verificarEmpresaActiva(user) {
   if (!user.empresa) return;
@@ -54,6 +56,111 @@ async function notificarCambioResponsable(tarea, anterior, nuevo, usuarioId) {
   } catch (error) {
     console.error('No se pudieron crear las notificaciones de asignación:', error.message);
   }
+}
+
+function calendarioDateKey(value) {
+  return new Date(value).toISOString().slice(0, 10);
+}
+
+function calendarioEntry(calendario, fecha) {
+  const key = calendarioDateKey(fecha);
+  return (calendario || []).find(entry => calendarioDateKey(entry.fecha) === key);
+}
+
+async function sincronizarReasignacion(tarea, nuevoDeveloperId, usuarioId) {
+  const asignacion = await Asignacion.findOne({ tarea: tarea._id });
+  if (!asignacion) {
+    throw new Error('La tarea tiene un desarrollador asignado, pero no existe su registro de asignaciÃ³n. No se puede reasignar de forma segura.');
+  }
+
+  const anteriorId = String(tarea.desarrolladorAsignado || asignacion.desarrollador || '');
+  const nuevoId = nuevoDeveloperId ? String(nuevoDeveloperId) : '';
+  if (anteriorId === nuevoId) return;
+
+  if (tarea.estado !== 'pendiente') {
+    throw new Error(`No se puede cambiar el desarrollador porque la tarea estÃ¡ en estado "${tarea.estado}". PausÃ¡ o completÃ¡ la tarea antes de reasignarla.`);
+  }
+
+  const [desarrolladorAnterior, desarrolladorNuevo] = await Promise.all([
+    User.findById(anteriorId),
+    nuevoId ? User.findById(nuevoId) : null
+  ]);
+
+  if (!desarrolladorAnterior) throw new Error('No se encontrÃ³ el desarrollador actualmente asignado.');
+
+  const proyecto = await Project.findById(tarea.proyecto);
+  if (!proyecto) throw new Error('Proyecto no encontrado.');
+
+  if (desarrolladorNuevo) {
+    await verificarDesarrolladorDeProyecto(desarrolladorNuevo._id, proyecto);
+  }
+
+  const dias = Array.isArray(asignacion.dias) ? asignacion.dias : [];
+  if (dias.length === 0) throw new Error('La asignaciÃ³n no tiene dÃ­as ni horas para reasignar.');
+
+  if (!Array.isArray(desarrolladorAnterior.calendario)) desarrolladorAnterior.calendario = [];
+  if (desarrolladorNuevo && !Array.isArray(desarrolladorNuevo.calendario)) desarrolladorNuevo.calendario = [];
+
+  if (desarrolladorNuevo) {
+    const faltantes = dias.filter(dia => {
+      const registro = calendarioEntry(desarrolladorNuevo.calendario, dia.fecha);
+      return !registro || Number(registro.horasDisponibles) < Number(dia.horasAsignadas);
+    });
+    if (faltantes.length) {
+      const fechas = faltantes.map(dia => calendarioDateKey(dia.fecha)).join(', ');
+      throw new Error(`El nuevo desarrollador no tiene disponibilidad suficiente para las fechas: ${fechas}.`);
+    }
+  }
+
+  // Primero se devuelve la disponibilidad al desarrollador anterior.
+  for (const dia of dias) {
+    let registro = calendarioEntry(desarrolladorAnterior.calendario, dia.fecha);
+    if (!registro) {
+      registro = { fecha: new Date(dia.fecha), horasDisponibles: 0 };
+      desarrolladorAnterior.calendario.push(registro);
+    }
+    registro.horasDisponibles = Number(registro.horasDisponibles || 0) + Number(dia.horasAsignadas || 0);
+  }
+
+  if (desarrolladorNuevo) {
+    // Luego se descuentan exactamente los mismos dÃ­as y horas al nuevo desarrollador.
+    for (const dia of dias) {
+      const registro = calendarioEntry(desarrolladorNuevo.calendario, dia.fecha);
+      registro.horasDisponibles = Number(registro.horasDisponibles || 0) - Number(dia.horasAsignadas || 0);
+    }
+  }
+
+  const valorAnterior = tarea.desarrolladorAsignado;
+  tarea.desarrolladorAsignado = desarrolladorNuevo ? desarrolladorNuevo._id : null;
+  tarea.historial.push({
+    campo: 'desarrolladorAsignado',
+    valorAnterior,
+    valorNuevo: tarea.desarrolladorAsignado,
+    cambiadoPor: usuarioId,
+    fechaCambio: new Date()
+  });
+
+  if (desarrolladorNuevo) {
+    asignacion.desarrollador = desarrolladorNuevo._id;
+    asignacion.costoPorHora = desarrolladorNuevo.costoPorHora;
+    asignacion.porcentajeRendimiento = desarrolladorNuevo.rendimientoHistorico?.promedioPorcentaje || 0;
+    asignacion.horasEstimadasReales = Number(asignacion.horasTotales || 0) * (Number(asignacion.porcentajeRendimiento || 0) / 100);
+    asignacion.razon = 'Desarrollador cambiado desde el detalle de la tarea';
+    asignacion.puntuacionCalidad = desarrolladorNuevo.puntuacionPromedioCalidad?.puntuacionPromedio || 0;
+    asignacion.feedbackHistorico = desarrolladorNuevo.feedbackHistorico?.puntuacionPromedio || 0;
+    await desarrolladorNuevo.save();
+  } else {
+    await Asignacion.deleteOne({ _id: asignacion._id });
+    await SimulationAssignment.updateMany(
+      { asignaciones: asignacion._id },
+      { $pull: { asignaciones: asignacion._id } }
+    );
+  }
+
+  await desarrolladorAnterior.save();
+  if (desarrolladorNuevo) await asignacion.save();
+
+  return { anterior: anteriorId, nuevo: nuevoId || null };
 }
 
 export async function addTask(taskData, usuarioId = null) {
@@ -117,11 +224,17 @@ export async function editTask(taskId, taskData, usuarioId) {
   const allowed = ['descripcion', 'habilidadesRequeridas', 'categoria', 'nivelDificultad', 'prioridad', 'estado', 'desarrolladorAsignado', 'tiempoEstimadoHoras', 'fechaEstimadaInicio', 'fechaEstimadaFin'];
   taskData = Object.fromEntries(allowed.filter(key => Object.hasOwn(taskData, key)).map(key => [key, taskData[key]]));
 
-  // 2. Si se cambia desarrollador, validar que exista
+  // 2. Si se cambia desarrollador, validar y sincronizar asignaciÃ³n/calendarios
   if (taskData.desarrolladorAsignado !== undefined && taskData.desarrolladorAsignado !== null) {
     const proyecto = await Project.findById(tarea.proyecto);
     if (!proyecto) throw new Error('Proyecto no encontrado');
     await verificarDesarrolladorDeProyecto(taskData.desarrolladorAsignado, proyecto);
+  }
+
+  if (taskData.desarrolladorAsignado !== undefined &&
+      String(taskData.desarrolladorAsignado || '') !== String(tarea.desarrolladorAsignado || '')) {
+    await sincronizarReasignacion(tarea, taskData.desarrolladorAsignado, usuarioId);
+    delete taskData.desarrolladorAsignado;
   }
 
   // 3. Recorrer campos enviados y registrar historial

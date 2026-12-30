@@ -2432,6 +2432,13 @@ export default {
     // Métodos para el modal de selección de tipo de asignación
     async openAssignmentTypeModal() {
       if (!this.isAdmin) return;
+      const tareasParaAsignar = this.projectTasks.filter(task =>
+        task.estado === 'pendiente' && !task.desarrolladorAsignado && task.asignada !== true
+      );
+      if (tareasParaAsignar.length === 0) {
+        alert('No hay tareas para asignar en este proyecto. Todas las tareas pendientes ya están asignadas o no hay tareas pendientes.');
+        return;
+      }
       this.selectedAssignmentType = null;
       this.previewData = null;
       this.isLoadingPreview = false;
@@ -4318,7 +4325,14 @@ export default {
         const tasks = await TaskService.getTasksByProject(projectId);
         
         if (!tasks || tasks.length === 0) {
-          return { isValid: true, message: 'No hay tareas para validar' };
+          return { isValid: false, message: 'No hay tareas para asignar en este proyecto.' };
+        }
+
+        const tareasParaAsignar = tasks.filter(task =>
+          task.estado === 'pendiente' && !task.desarrolladorAsignado && task.asignada !== true
+        );
+        if (tareasParaAsignar.length === 0) {
+          return { isValid: false, message: 'No hay tareas para asignar en este proyecto. Todas las tareas pendientes ya están asignadas o no hay tareas pendientes.' };
         }
 
         // Obtener todos los desarrolladores
